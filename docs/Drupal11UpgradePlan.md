@@ -62,12 +62,17 @@ Orphaned patch files (nothing references them): `deafult_content_2698425.patch`,
 
 ## Items
 
-1. ~~**upgrade_status 5.0.0 in `require-dev`, enabled only in the `local` split; full scan; this plan.**~~
-   **Done** (DIGITAL-911, PR TBD). 4.3.10 fataled mid-scan. 5.0.0 stable has been released
+1. ~~**upgrade_status 5.0.0, enabled only in the `local` split; full scan; this plan.**~~
+   **Done** (DIGITAL-911, #574). 4.3.10 fataled mid-scan. 5.0.0 stable has been released
    since the prep docs were written, so it's pinned instead of 5.0.0-alpha3. Its post-update
    deletes `upgrade_status.settings`, so that file is removed from `config/sync`.
+   The package stays in `require`, not `require-dev`. Prod (`main`) is the only space that
+   installs with `--no-dev`. If the package were dev-only, its code would be gone before
+   `drush deploy` ran, the config import couldn't uninstall the module, and it would stay in
+   prod's `core.extension` as a missing module. The move to `require-dev` waits until the
+   uninstall has reached prod (DIGITAL-920).
 2. ~~**`core_version_requirement: ^10 || ^11`** for `ec_shortcodes`, `ec_uswds` and the
-   `digital_gov` theme.~~ **Done** (DIGITAL-914, PR TBD). A rescan shows no "Update
+   `digital_gov` theme.~~ **Done** (DIGITAL-914, #579). A rescan shows no "Update
    requirements" for these three projects.
 3. ~~**log_stdout 3.0.0** with `severity_level: 7` in `config/sync/log_stdout.settings.yml`.
    Verify all 8 levels (recipes §5).~~ **Done** (DIGITAL-915, PR TBD). All 8 levels log
@@ -100,7 +105,10 @@ Orphaned patch files (nothing references them): `deafult_content_2698425.patch`,
      `symfony/console ^6.3`;
    - run `drush updb`, then `cim`, then a reviewed `cex`;
    - do full verification: rendered pages, the Tome static build, and tests;
-   - re-run upgrade_status on D11, then remove it.
+   - re-run upgrade_status on D11;
+   - **move `drupal/upgrade_status` to `require-dev`**, or remove it. Do this only once a prod
+     release that contains #574 has deployed, so the module is already uninstalled there
+     (see item 1).
 
 ## Open questions
 - Is the cloud.gov database (MariaDB/MySQL) at or above D11's minimum version?
