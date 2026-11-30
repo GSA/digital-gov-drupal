@@ -169,5 +169,12 @@ e151c73dc8306d1236eadd47690c5fe7|Amy Farrell|feature/DIGITAL-879-composer-update
 
 4f22350712924e555836469c362a4e24|Amy Farrell|feature/DIGITAL-897-composer-updates|Fri Oct 23 02:54:18 PM PDT 2026|./scripts/audit/deps-update --composer-only
 bfa59696c883e6b09ea96e0564c77537|Amy Farrell|feature/DIGITAL-897-composer-updates|Fri Oct 23 03:31:15 PM PDT 2026|./composer.sh update drupal/svg_image --with-all-dependencies
+5cb3b47dddcd119112d53c72fd0fe7d6|Amy Farrell|develop|Mon Nov 16 04:23:19 PM PST 2026|./composer.sh require drupal/core-recommended:10.6.21 drupal/core-composer-scaffold:10.6.21 drupal/core-project-message:10.6.21 --update-with-all-dependencies
+9e6584467a2fffbb026d0778aca6974f|Amy Farrell|feature/DIGITAL-912-composer-updates|Mon Nov 16 04:40:12 PM PST 2026|./scripts/audit/deps-update --composer-only
+d5303d2aa88c8b534ee8bd192c28f113|Amy Farrell|feature/DIGITAL-912-composer-updates|Mon Nov 16 04:46:14 PM PST 2026|./scripts/audit/deps-update --composer-only --minor
+401745c097ad6f0d64ec78658181cd55|arpage|feature/DIGITAL-926-deploydev|Wed Nov 18 19:41:34 EST 2026|./composer.sh require drupal/core-recommended:10.6.22 drupal/core-composer-scaffold:10.6.22 drupal/core-project-message:10.6.22 --update-with-all-dependencies
+ad00e70025d7eaf6b6050e4dba7b28ac|arpage|release/1.27.1|Wed Nov 25 20:16:31 UTC 2026|./composer.sh require drupal/core-recommended:10.6.23 drupal/core-composer-scaffold:10.6.23 drupal/core-project-message:10.6.23 --update-with-all-dependencies
 26e80a35db1a34dfc862a683fac67ee9|arpage|feature/DIGITAL-911-d11-upgrade-prep|Tue Nov 17 11:44:51 EST 2026|./composer.sh require --dev consolidation/robo:~5.1.0 -w --ignore-platform-reqs
 ba6b2268a060599fe670910ee57720e0|arpage|feature/DIGITAL-911-d11-upgrade-prep|Tue Nov 17 12:00:43 EST 2026|lando composer remove drupal/upgrade_status --no-update && lando composer require --dev drupal/upgrade_status:5.0.0
+c16aa27889e5a6f5ab508049821930e6|arpage|feature/DIGITAL-911-d11-upgrade-prep|Mon Nov 30 18:57:22 UTC 2026|./composer.sh update drupal/upgrade_status consolidation/robo --no-interaction
+b19ffcb7856040131b1b1d3b533d45be|arpage|feature/DIGITAL-911-d11-upgrade-prep|Mon Nov 30 18:57:44 UTC 2026|./composer.sh update drupal/upgrade_status --no-interaction
