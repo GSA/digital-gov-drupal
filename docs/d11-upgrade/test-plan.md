@@ -15,6 +15,7 @@ This plan is for QA and developers verifying the core bump. Run it on each envir
 - **Config:** 29 exported files from core's post-updates (`config/sync`).
 - **Custom code:**
   - The dead `digital_gov/php-includes/preprocess.inc` is removed. On 11.4 it caused a 500 on every page.
+  - `media--video.html.twig` prints `{{ content }}` instead of `{{ elements }}`. On 11.4, recursive-render protection aborted it, and embedded YouTube videos disappeared.
   - Four fixes for PHPStan 2 findings, and six deprecations baselined in `phpstan-baseline.neon` for D12 prep.
 
 ## Pass criteria
@@ -53,7 +54,7 @@ This is the sequence prod will run: `drush deploy` does `updb`, then `cim`, then
 | # | Check | Expect | Local result |
 |---|---|---|---|
 | 3.1 | `/`, `/guides`, `/resources`, `/news`, `/events`, `/about`, `/sitemap.xml`, `/rss.xml` | 200, rendered with the theme | ✅ |
-| 3.2 | Seeded sample of 61 URLs: every content type, taxonomy, redirects, 404s | Same status code as on `develop` for every URL | See §6 |
+| 3.2 | Seeded sample of 61 URLs: every content type, taxonomy, redirects, 404s | Same status code as on `develop` for every URL | ✅ 61/61 |
 | 3.3 | Unknown path | Themed 404 | ✅ |
 | 3.4 | Header and footer | Logo, site name, menus, identifier (the logo URL now comes from `ThemeSettingsProvider`) | ✅ |
 
@@ -85,7 +86,15 @@ Use recipes §3 and §4 in `docs/d11-upgrade-prep/verification-recipes.md`, with
 - **6.2 Tome static build.** Run `drush tome:static` on both branches, then `diff -r` the output.
   - Exclude `core/assets/vendor` and the aggregate file names.
   - Same expectations as 6.1.
-- **6.3 Local result:** recorded in the PR description.
+- **6.3 Local result** (2026-12-01, same release A data on both sides):
+  - **Live pages:** all 61 sampled URLs and 5 admin URLs return the same status codes.
+    - Visible text and links match on 58 pages.
+    - On 3 pages one list item changed position. `featured_resources` and the topic lists sort only by `field_page_weight`, and the two items have equal weights. This is pre-existing; follow-up: add a tiebreaker sort.
+  - **Tome:** develop produced 4,676 files and D11 4,660. The 17 files only on develop are core assets that D11 removed (system CSS components, message icons, `oembed.formatter.css`).
+    - Of 4,571 HTML pages, 4,567 have identical text and links, and 3 differ only in order (the weight ties above).
+    - The first D11 build lost the **YouTube embeds on 29 pages**. Fixed in `media--video.html.twig`, then re-verified.
+    - `guides/plain-language/index.html` varies between builds because **two nodes share the alias `/guides/plain-language`** (node 4362, the guide, and node 3907, a resource). Pre-existing content issue; fix the alias in content.
+  - **D11 improvement:** develop shows PHP 8.3 "dynamic property `$originalEntity`" deprecations from memcache-cached entities. D11 has none.
 
 ## 7. Platform checks per cloud.gov space
 | # | Check | Expect |
@@ -100,7 +109,7 @@ Use recipes §3 and §4 in `docs/d11-upgrade-prep/verification-recipes.md`, with
 ## 8. Sign-off
 | Environment | Tester | Date | Result | Notes |
 |---|---|---|---|---|
-| Local | Claude Code (for @arpage) | 2026-12-01 | Pass (§1, §2, §3.1, §3.3, §3.4, §4.1, §4.2, §4.8 endpoint, §5.1) | Prod copy from 2026-11-03 |
+| Local | Claude Code (for arpage) | 2026-12-01 | Pass (§1, §2, §3, §4.1, §4.2, §4.8 endpoint, §5.1, §6) | Prod copy from 2026-11-03 |
 | Dev (`-deploydev`) | | | | |
 | Staging (release B) | | | | |
 | Prod | | | | |

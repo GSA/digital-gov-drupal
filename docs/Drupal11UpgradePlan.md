@@ -119,6 +119,9 @@ Orphaned patch files: `deafult_content_2698425.patch`, `default_content-3200212-
    - Found by testing on 11.4:
      - The dead `digital_gov/php-includes/preprocess.inc` caused a 500 on every page, because
        11.4's hook collector registers functions from files nothing includes. Removed.
+     - `media--video.html.twig` printed `{{ elements }}`. On 11.4, recursive-render protection
+       aborts that, so embedded YouTube videos vanished (29 static pages). It now prints
+       `{{ content }}`.
    - PHPStan 2: 4 findings fixed, 6 baselined (see "Drupal 12 prep").
    - `drupal/upgrade_status` stays in `require` (see item 1).
 
