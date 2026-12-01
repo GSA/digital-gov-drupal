@@ -1,0 +1,32 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '''
+				#^Call to deprecated function check_markup\(\)\:
+				in drupal\:11\.4\.0 and is removed from drupal\:13\.0\.0\. There is no
+				  direct replacement\. It's recommended to always return a renderable array
+				  without flattening as markup to pass the cacheability metadata\.$#
+			'''
+			identifier: function.deprecated
+			count: 4
+			path: web/modules/custom/convert_text/src/Form/ConvertTextForm.php
+
+		-
+			message: '''
+				#^Call to deprecated function user_cookie_save\(\)\:
+				in drupal\:11\.4\.0 and is removed from drupal\:13\.0\.0\. There is no
+				  replacement\.$#
+			'''
+			identifier: function.deprecated
+			count: 1
+			path: web/modules/custom/dg_autologout/dg_autologout.module
+
+		-
+			message: '''
+				#^Class Drupal\\dg_autologout\\Plugin\\migrate\\source\\AutologoutRoles extends deprecated class Drupal\\migrate_drupal\\Plugin\\migrate\\source\\DrupalSqlBase\:
+				in drupal\:11\.3\.0 and is removed from drupal\:12\.0\.0\. There is no
+				replacement\.$#
+			'''
+			identifier: class.extendsDeprecatedClass
+			count: 1
+			path: web/modules/custom/dg_autologout/src/Plugin/migrate/source/AutologoutRoles.php
