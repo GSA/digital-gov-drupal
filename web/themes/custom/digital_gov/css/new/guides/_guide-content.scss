@@ -21,6 +21,9 @@
   max-width: none;
   width: 100%;
 
+  // maintains space between menu bar and nav when page is scrolled down:
+  top: 4rem;
+
   @include at-media("tablet") {
     margin-left: units(5);
     max-width: units("card-lg");
@@ -62,13 +65,12 @@
       @include u-font("sans", "2xl");
       @include u-measure(2);
       font-weight: font-weight("bold");
-      line-height: 1.2;
-      margin-bottom: units(2);
+      margin-bottom: 0;
     }
   }
 }
 
-// Keeps in-page anchor targets from sitting flush against the viewport edge.
+// Needed to corrrect for header height when scrolling on guide pages
 html {
-  scroll-padding-top: units(2);
+  scroll-padding-top: units(15);
 }
