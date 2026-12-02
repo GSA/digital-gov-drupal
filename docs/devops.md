@@ -301,6 +301,7 @@ This directory has configuration settings for PHP.
   - `php.ini.d/`: this directory automatically loads additional PHP settings during PHP initialization.
       - `extensions.ini`: this configuration file loads additional PHP modules required for the site to function. This includes `pdo_mysql` for MySQL connectivity and `sodium` (aka `libsodium`) for encryption support. To find additional modules that are supported, [check this file](https://github.com/cloudfoundry/php-buildpack/blob/master/manifest.yml). Scroll down the the version of PHP you are utilizing, and look for the `dependencies` section.
       - `memory_limit.ini`: this configuration file will set the maximum amount of memory that PHP can consume.
+      - `uploads.ini`: this configuration file sets the maximum upload size (`upload_max_filesize`, `post_max_size`). The WAF's `SecRequestBodyLimit` in `terraform/applications/nginx-waf/modsecurity/modsecurity.conf` must be at least `post_max_size`, or larger uploads get a 403 from the WAF.
 
 ##### [options.json](#optionsjson)
 
