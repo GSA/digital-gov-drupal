@@ -60,7 +60,8 @@ concurrency:
 jobs:
   downsync:
     name: Downsync ${{ inputs.source }} to ${{ inputs.target }}
-    runs-on: ubuntu-latest
+    # mysql-client-8.0 is not available on ubuntu-26.04 (ubuntu-latest since 2026-11).
+    runs-on: ubuntu-24.04
     env:
       SOURCE_SPACE: "${{ inputs.source }}"
       TARGET_SPACE: "${{ inputs.target }}"

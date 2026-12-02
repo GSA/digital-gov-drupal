@@ -54,6 +54,21 @@ kill_tree() {
   kill "$1" 2>/dev/null || true
 }
 
+## Retry a command up to N times, 10 seconds apart. Progress goes to the real
+## stderr so it shows even when the command's own output is muted.
+retry() {
+  local attempts=$1 n=1
+  shift
+  until "$@"; do
+    if [[ ${n} -ge ${attempts} ]]; then
+      return 1
+    fi
+    echo "Attempt ${n}/${attempts} failed; retrying in 10s..." >&3
+    sleep 10
+    n=$((n + 1))
+  done
+}
+
 ## Stop the tunnel this script started, and no other.
 stop_tunnel() {
   [[ -n "${TUNNEL_PID:-}" ]] || return 0
@@ -76,6 +91,10 @@ close_prod_ssh() {
 wait_for_tunnel() {
   local waited=0
   until grep -q 'Press Control-C to stop.' backup.txt 2>/dev/null; do
+    ## The plugin's own error is on stderr, already in the log; backup.txt is
+    ## not echoed because it can hold credentials.
+    kill -0 "${TUNNEL_PID}" 2>/dev/null || \
+      die "cf connect-to-service exited before the tunnel was ready."
     [[ ${waited} -ge ${TUNNEL_TIMEOUT} ]] && \
       die "Timed out after ${TUNNEL_TIMEOUT}s waiting for the database tunnel."
     echo "Waiting for tunnel..."
@@ -96,6 +115,9 @@ cleanup() {
   [[ -n "${DUMP_ERR:-}" ]] && rm -f "${DUMP_ERR}"
   if [[ -n "${SERVICE_INSTANCE_NAME:-}" && -n "${KEY_NAME:-}" ]]; then
     cf delete-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" -f >/dev/null 2>&1
+  fi
+  if [[ ${status} -ne 0 && -n "${GITHUB_ACTIONS:-}" ]]; then
+    echo "::error::Database backup failed (exit code ${status})." >&3
   fi
   exec 3>&-
   return ${status}
@@ -244,12 +266,16 @@ echo "Compressing '${CF_SPACE}' database..."
 mv "${backup_file}" "${TIMESTAMP}.sql" || die "Could not stage the dump for compression."
 gzip "${TIMESTAMP}.sql" || die "Failed to compress the dump."
 [[ -s "${TIMESTAMP}.sql.gz" ]] || die "Compressed dump is missing or empty."
+gzip -t "${TIMESTAMP}.sql.gz" || die "Compressed dump failed its integrity check."
+ls -lh "${TIMESTAMP}.sql.gz"
 
 ## SERVICE_INSTANCE_NAME/KEY_NAME are set before the key is created so that the
 ## cleanup trap can revoke it even if a later step exits early.
 echo "Setting S3 credentials..."
 SERVICE_INSTANCE_NAME="${PROJECT}-backup-${CF_SPACE}"
 KEY_NAME="tmp-key-${SERVICE_INSTANCE_NAME}"
+## Start from a fresh key; a failed run may have left one behind.
+cf delete-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" -f >/dev/null 2>&1 || true
 {
   cf create-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}"
 } >/dev/null 2>&1 || die "Could not create the S3 service key for the backup bucket."
@@ -272,17 +298,23 @@ done
 SECRETS+=("${AWS_SECRET_ACCESS_KEY}")
 
 ## Error text is intentionally generic: it must not echo the bucket URL.
+## A newly created service key can take a little while before AWS accepts it,
+## so the uploads are retried instead of failing on the first attempt. The
+## dated path comes from TIMESTAMP so a run that crosses midnight stays in the
+## folder its name says.
 echo "Saving to backup bucket..."
-if ! aws s3 cp "${TIMESTAMP}.sql.gz" "s3://${BUCKET_NAME}/$(date +%Y)/$(date +%m)/$(date +%d)/" \
-     --no-verify-ssl >/dev/null 2>&1; then
+DATED_PATH="${TIMESTAMP:0:4}/${TIMESTAMP:5:2}/${TIMESTAMP:8:2}/${TIMESTAMP}.sql.gz"
+if ! retry 9 aws s3 cp "${TIMESTAMP}.sql.gz" "s3://${BUCKET_NAME}/${DATED_PATH}" \
+     --only-show-errors >/dev/null 2>&1; then
   die "Failed to upload the dated backup copy."
 fi
 ## Ordered second on purpose: latest.sql.gz is what refresh-local.sh and the
 ## restore path consume, so it is only advanced once the dated copy is safe.
-if ! aws s3 cp "${TIMESTAMP}.sql.gz" "s3://${BUCKET_NAME}/latest.sql.gz" \
-     --no-verify-ssl >/dev/null 2>&1; then
+if ! retry 3 aws s3 cp "s3://${BUCKET_NAME}/${DATED_PATH}" "s3://${BUCKET_NAME}/latest.sql.gz" \
+     --only-show-errors >/dev/null 2>&1; then
   die "Failed to update latest.sql.gz (the dated copy did upload)."
 fi
+echo "Saved ${DATED_PATH} and latest.sql.gz to the backup bucket."
 
 echo "Deleting s3 credentials (service key)"
 cf delete-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" -f
