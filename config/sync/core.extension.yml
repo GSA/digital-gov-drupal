@@ -58,18 +58,12 @@ module:
   media: 0
   media_library: 0
   media_library_edit: 0
-  memcache: 0
   menu_link_content: 0
   menu_ui: 0
   metatag: 0
   metatag_facebook: 0
   metatag_open_graph: 0
   metatag_twitter_cards: 0
-  migrate: 0
-  migrate_conditions: 0
-  migrate_plus: 0
-  migrate_source_csv: 0
-  migrate_tools: 0
   multivalue_form_element: 0
   mysql: 0
   node: 0
@@ -82,7 +76,6 @@ module:
   paragraphs_type_permissions: 0
   path: 0
   path_alias: 0
-  path_redirect_import: 0
   rabbit_hole: 0
   redirect: 0
   redis: 0

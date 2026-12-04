@@ -26,9 +26,9 @@
         "drupal/config_pages": "^2.22",
         "drupal/config_split": "^2.0",
         "drupal/content_moderation_notifications": "^3.8",
-        "drupal/core-composer-scaffold": "10.6.23",
-        "drupal/core-project-message": "10.6.23",
-        "drupal/core-recommended": "10.6.23",
+        "drupal/core-composer-scaffold": "11.4.14",
+        "drupal/core-project-message": "11.4.14",
+        "drupal/core-recommended": "11.4.14",
         "drupal/database_ssl_check": "^2.0",
         "drupal/default_content": "^2.0@beta",
         "drupal/disable_user_1_edit": "^1.6",
@@ -109,7 +109,8 @@
             "dealerdirect/phpcodesniffer-composer-installer": true,
             "php-http/discovery": true,
             "cweagans/composer-patches": true,
-            "tbachert/spi": true
+            "tbachert/spi": true,
+            "symfony/runtime": true
         },
         "audit": {
             "block-insecure": false
@@ -193,8 +194,8 @@
         ]
     },
     "require-dev": {
-        "consolidation/robo": "~5.1.0",
-        "drupal/core-dev": "^10.2",
+        "consolidation/robo": "^5",
+        "drupal/core-dev": "^11",
         "drupal/devel": "^5.5",
         "vincentlanglet/twig-cs-fixer": "^3.3"
     }
