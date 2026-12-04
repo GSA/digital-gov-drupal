@@ -117,7 +117,7 @@ class AutologoutController extends ControllerBase {
    */
   public function ajaxGetRemainingTime() {
     $req = $this->requestStack->getCurrentRequest();
-    $active = $req->get('uactive');
+    $active = $req->request->get('uactive');
     $response = new AjaxResponse();
 
     if (isset($active) && $active === "false") {
