@@ -32,8 +32,9 @@ if (isset($lando_info->database)) {
     case 'mariadb':
     case 'drupal-mariadb':
       $databases['default']['default'] += [
-        'namespace' => 'Drupal\\Core\\Database\\Driver\\mysql',
+        'namespace' => 'Drupal\\mysql\\Driver\\Database\\mysql',
         'driver' => 'mysql',
+        'autoload' => 'core/modules/mysql/src/Driver/Database/mysql/',
       ];
       break;
 
