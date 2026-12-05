@@ -182,3 +182,6 @@ c16aa27889e5a6f5ab508049821930e6|arpage|feature/DIGITAL-911-d11-upgrade-prep|Mon
 b19ffcb7856040131b1b1d3b533d45be|arpage|feature/DIGITAL-911-d11-upgrade-prep|Mon Nov 30 18:57:44 UTC 2026|./composer.sh update drupal/upgrade_status --no-interaction
 cb3a2fa767aea9bc1f79252945fbd536|arpage|feature/DIGITAL-915-d11-log-stdout-3|Mon Nov 30 18:58:36 UTC 2026|./composer.sh update drupal/log_stdout --no-interaction
 91e3d6f49ada35831b97f5a1cbd7e3b6|arpage|feature/DIGITAL-920-d11-core-bump|Tue Dec  1 19:17:54 UTC 2026|./composer.sh update drupal/core-recommended drupal/core-composer-scaffold drupal/core-project-message drupal/core-dev consolidation/robo drush/drush -W --no-interaction
+576fbcaea107abdf5ef947a74292d028|Jacob Yeager|develop|Mon Nov 23 15:10:56 EST 2026|./scripts/audit/deps-update
+6b5873aae138c2cc6ed6ba4239e204e5|Jacob Yeager|feature/DIGITAL-930-weekly-O&M-11-23-26|Wed Dec  2 13:31:51 EST 2026|git checkout --theirs composer.lock (develop) && composer update --no-install aws/aws-sdk-php:3.404.1 drupal/autologout:2.0.5 drupal/core-dev:10.6.23 drupal/js_cookie:1.0.3 drupal/linkit:7.0.19 league/csv:9.28.1 mtdowling/jmespath.php:2.9.4
+caa7e0e1c1a19e10c79566f685d24086|Amy Farrell|feature/DIGITAL-930-weekly-O&M-11-23-26|Fri Dec  4 04:27:55 PM PST 2026|./composer.sh update --lock
