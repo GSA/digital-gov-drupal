@@ -117,7 +117,9 @@ locals {
         }
 
         ## Maximum amount of memory the application can use.
-        memory = 172
+        ## Idles at ~115M; ModSecurity buffers request bodies (up to 68 MiB,
+        ## see modsecurity.conf) in memory, so leave room for concurrent uploads.
+        memory = 512
 
         ## Addional network policies to add to the application.
         ## Format: name of the application and the port it is listening on.
