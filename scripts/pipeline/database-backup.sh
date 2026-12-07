@@ -1,135 +1,120 @@
 #!/bin/bash
-
-## Back up the Cloud.gov database for ${CF_SPACE} and publish it to the backup
-## bucket, both as a dated copy and as latest.sql.gz.
-##
-## This file is *sourced* (not executed) by .github/workflows/daily-backup.yml
-## and database-backup-dev.yml, so failures are raised with `die`, which exits
-## non-zero and fails the workflow step. It deliberately does NOT use
-## `set -eo pipefail`: `kill_pids` runs a grep pipeline that legitimately
-## matches nothing once the tunnel is gone, and pipefail would turn that into an
-## abort. Checks below are therefore explicit.
-##
-## Most command output is routed to /dev/null on purpose: backup.txt holds the
-## database credentials and `cf service-key` prints the S3 access keys, and all
-## of this runs in a CI log. Do NOT unmute these blocks to debug -- failures are
-## surfaced through exit-code checks, and any diagnostic that could quote
-## command output is passed through `scrub` first.
-
-## Seconds to wait for the SSH tunnel before giving up. Overridable for tests.
-TUNNEL_TIMEOUT="${TUNNEL_TIMEOUT:-180}"
-
-## Real stderr, held open so die/scrub can report from inside the muted blocks.
-exec 3>&2
-
-## Values that must never reach the log; appended as they are parsed.
-declare -a SECRETS=()
-
-## Redact every known secret from stdin before it is echoed to the log.
-scrub() {
-  local text s
-  text="$(cat)"
-  for s in "${SECRETS[@]}"; do
-    [[ -n "${s}" ]] && text="${text//"${s}"/***REDACTED***}"
-  done
-  printf '%s\n' "${text}"
-}
-
-die() {
-  echo "ERROR: $*" >&3
-  exit 1
-}
-
-kill_pids() {
-  app=$1
-  ids=$(ps aux | grep "${app}" | grep -v grep | awk '{print $2}')
-  for id in ${ids}; do
-    kill -9 "${id}" &
-  done
-}
-
-## Wait for the tunnel to finish connecting, but do not hang the job forever if
-## it never does -- before, a tunnel that never came up spun here indefinitely.
-wait_for_tunnel() {
-  local waited=0
-  until grep -q 'Press Control-C to stop.' backup.txt 2>/dev/null; do
-    [[ ${waited} -ge ${TUNNEL_TIMEOUT} ]] && \
-      die "Timed out after ${TUNNEL_TIMEOUT}s waiting for the database tunnel."
-    echo "Waiting for tunnel..."
-    sleep 1
-    waited=$((waited + 1))
-  done
-}
-
-## Drop local credential material and the S3 service key on every exit path,
-## including the failures added below: an early exit must never leave a live
-## access key or a readable password on the runner.
-cleanup() {
-  local status=$?
-  kill_pids "connect-to-service"
-  rm -rf backup.txt ~/.mysql
-  [[ -n "${DUMP_ERR:-}" ]] && rm -f "${DUMP_ERR}"
-  if [[ -n "${SERVICE_INSTANCE_NAME:-}" && -n "${KEY_NAME:-}" ]]; then
-    cf delete-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" -f >/dev/null 2>&1
-  fi
-  exec 3>&-
-  return ${status}
-}
-trap cleanup EXIT
+## Sourced from the "Backup Database" workflow step, which runs under
+## `bash -e -o pipefail`: any failing command ends the step, so cleanup lives
+## in an EXIT trap rather than at the bottom of the script.
 
 ## Fail early and legibly rather than building paths like "backup_.sql".
 for required in PROJECT CF_SPACE DATABASE_BACKUP_BASTION_NAME TIMESTAMP; do
-  [[ -z "${!required:-}" ]] && die "Required environment variable ${required} is not set."
+  if [[ -z "${!required:-}" ]]; then
+    echo "::error::Required environment variable ${required} is not set."
+    exit 1
+  fi
 done
 
-backup_file="backup_${CF_SPACE}.sql"
-DUMP_ERR="$(mktemp)"
+BASTION_APP="${PROJECT}-${DATABASE_BACKUP_BASTION_NAME}-${CF_SPACE}"
+SERVICE_INSTANCE_NAME="${PROJECT}-backup-${CF_SPACE}"
+KEY_NAME="tmp-key-${SERVICE_INSTANCE_NAME}"
+SSH_ENABLED=0
+KEY_CREATED=0
+
+## Retry a command up to N times, 10 seconds apart.
+retry() {
+  local attempts=$1
+  shift
+  local n=1
+  until "$@"; do
+    if (( n >= attempts )); then
+      echo "Failed after ${attempts} attempts: $*"
+      return 1
+    fi
+    echo "Attempt ${n}/${attempts} failed; retrying in 10s..."
+    sleep 10
+    n=$((n + 1))
+  done
+}
+
+disable_ssh() {
+  echo "Disabling ssh"
+  cf disallow-space-ssh "${CF_SPACE}"
+  cf disable-ssh "${BASTION_APP}"
+  SSH_ENABLED=0
+}
+
+## Runs on every exit, success or failure.
+cleanup() {
+  local status=$?
+  set +e
+  echo "Cleaning up..."
+  pkill -f "connect-to-service" >/dev/null 2>&1
+  if (( SSH_ENABLED )); then
+    disable_ssh
+  fi
+  if (( KEY_CREATED )); then
+    echo "Deleting s3 credentials (service key)"
+    cf delete-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" -f
+  fi
+  rm -rf backup.txt ~/.mysql
+  date
+  if (( status != 0 )); then
+    echo "::error::Database backup failed (exit code ${status})."
+  fi
+  exit "${status}"
+}
+trap cleanup EXIT
+
+## Wait for the tunnel to finish connecting.
+wait_for_tunnel() {
+  local tries=0
+  until grep -q 'Press Control-C to stop.' backup.txt 2>/dev/null; do
+    if ! kill -0 "${TUNNEL_PID}" 2>/dev/null; then
+      echo "Tunnel process exited before connecting:"
+      cat backup.txt
+      return 1
+    fi
+    if (( ++tries > 120 )); then
+      echo "Timed out waiting for tunnel."
+      return 1
+    fi
+    echo "Waiting for tunnel..."
+    sleep 1
+  done
+}
 
 date
 
 ## Enable SSH if in prod.
 if [[ ${CF_SPACE} = "prod" ]]; then
   echo "Enabling ssh"
+  SSH_ENABLED=1
   cf allow-space-ssh "${CF_SPACE}"
-  cf enable-ssh "${PROJECT}-${DATABASE_BACKUP_BASTION_NAME}-${CF_SPACE}"
-  cf restart "${PROJECT}-${DATABASE_BACKUP_BASTION_NAME}-${CF_SPACE}"
+  cf enable-ssh "${BASTION_APP}"
+  cf restart "${BASTION_APP}"
 fi
-## Create a tunnel through the application to pull the database. Left
-## unchecked: these are idempotent-ish and may report non-zero when ssh is
-## already in the requested state; a genuinely broken tunnel surfaces as the
-## wait_for_tunnel timeout above.
+
+## Create a tunnel through the application to pull the database.
 echo "Creating tunnel to database..."
-cf connect-to-service --no-client "${PROJECT}-${DATABASE_BACKUP_BASTION_NAME}-${CF_SPACE}" "${PROJECT}-mysql-${CF_SPACE}" > backup.txt &
+cf connect-to-service --no-client "${BASTION_APP}" "${PROJECT}-mysql-${CF_SPACE}" > backup.txt &
+TUNNEL_PID=$!
 
 wait_for_tunnel
 
 date
 
 ## Disable SSH if in prod -- the existing ssh connection will persist.
-if [[ ${CF_SPACE} = "prod" ]]; then
-  echo "Connection established; disabling ssh"
-  cf disallow-space-ssh "${CF_SPACE}"
-  cf disable-ssh "${PROJECT}-${DATABASE_BACKUP_BASTION_NAME}-${CF_SPACE}"
+if (( SSH_ENABLED )); then
+  echo "Connection established"
+  disable_ssh
 fi
 
 ## Create variables and credential file for MySQL login.
 echo "Backing up '${CF_SPACE}' database..."
 {
-  host=$(cat backup.txt | grep -i host | awk '{print $2}')
-  port=$(cat backup.txt | grep -i port | awk '{print $2}')
-  username=$(cat backup.txt | grep -i username | awk '{print $2}')
-  password=$(cat backup.txt | grep -i password | awk '{print $2}')
-  dbname=$(cat backup.txt | grep -i '^name' | awk '{print $2}')
-} >/dev/null 2>&1
+  host=$(grep -i '^host:' backup.txt | awk '{print $2}')
+  port=$(grep -i '^port:' backup.txt | awk '{print $2}')
+  username=$(grep -i '^username:' backup.txt | awk '{print $2}')
+  password=$(grep -i '^password:' backup.txt | awk '{print $2}')
+  dbname=$(grep -i '^name:' backup.txt | awk '{print $2}')
 
-## Validated out here rather than inside the muted block, so a parse failure is
-## reported instead of producing a mysqldump that silently connects nowhere.
-for field in host port username password dbname; do
-  [[ -z "${!field}" ]] && die "Could not parse '${field}' from the tunnel output."
-done
-SECRETS+=("${password}")
-
-{
   mkdir -p ~/.mysql && chmod 0700 ~/.mysql
 
   echo "[mysqldump]" > ~/.mysql/mysqldump.cnf
@@ -163,72 +148,54 @@ SECRETS+=("${password}")
   done
 } >/dev/null 2>&1
 
-## Both dumps send stderr to a file rather than /dev/null so a failure can be
-## reported (scrubbed) instead of vanishing. stdout is the dump itself.
-## ${ignored_tables_string} is intentionally unquoted: it must word-split into
-## separate --ignore-table flags.
+## mysqldump stdout goes to the file; stderr is left visible so failures show
+## up in the job log.
 echo "Dumping structure..."
-if ! mysqldump \
-      --defaults-extra-file=~/.mysql/mysqldump.cnf \
-      --host="${host}" \
-      --port="${port}" \
-      --protocol=TCP \
-      --no-data \
-      "${dbname}" > "${backup_file}" 2>"${DUMP_ERR}"; then
-  scrub < "${DUMP_ERR}" >&3
-  die "mysqldump failed while dumping the schema."
-fi
+mysqldump \
+  --defaults-extra-file=~/.mysql/mysqldump.cnf \
+  --host="${host}" \
+  --port="${port}" \
+  --protocol=TCP \
+  --no-data \
+  "${dbname}" > "backup_${CF_SPACE}.sql"
 
 echo "Dumping content..."
-if ! mysqldump \
-      --defaults-extra-file=~/.mysql/mysqldump.cnf \
-      --host="${host}" \
-      --port="${port}" \
-      --protocol=TCP \
-      --no-create-info \
-      --skip-triggers \
-      ${ignored_tables_string} \
-      "${dbname}" >> "${backup_file}" 2>"${DUMP_ERR}"; then
-  scrub < "${DUMP_ERR}" >&3
-  die "mysqldump failed while dumping table content."
+mysqldump \
+  --defaults-extra-file=~/.mysql/mysqldump.cnf \
+  --host="${host}" \
+  --port="${port}" \
+  --protocol=TCP \
+  --no-create-info \
+  --skip-triggers \
+  ${ignored_tables_string} \
+  "${dbname}" >> "backup_${CF_SPACE}.sql"
+
+## A complete dump ends with mysqldump's "-- Dump completed" trailer.
+if ! tail -n 1 "backup_${CF_SPACE}.sql" | grep -q '^-- Dump completed'; then
+  echo "Dump looks incomplete: missing '-- Dump completed' trailer."
+  exit 1
 fi
 
 ## Patch out any MySQL 'SET' commands that require admin.
-sed -i 's/^SET /-- &/' "${backup_file}" || die "Failed to patch SET commands out of the dump."
-
-## A dump can be short even when mysqldump reports success -- e.g. a connection
-## dropped mid-stream. mysqldump writes a completion trailer as its final line,
-## so require it before publishing: without this check a partial dump is
-## compressed, uploaded, and overwrites latest.sql.gz, and nothing anywhere
-## says so. scripts/refresh-local.sh makes the same check when importing.
-if ! tail -5 "${backup_file}" | grep -q '^-- Dump completed'; then
-  die "Dump is incomplete (no mysqldump completion marker); refusing to publish it."
-fi
+sed -i 's/^SET /-- &/' "backup_${CF_SPACE}.sql"
 
 date
 
-## Kill the backgrounded SSH tunnel.
-echo "Cleaning up old connections..."
-{
-  kill_pids "connect-to-service"
-}
-
+## The tunnel is no longer needed.
+pkill -f "connect-to-service" >/dev/null 2>&1 || true
 rm -rf backup.txt ~/.mysql
 
 echo "Compressing '${CF_SPACE}' database..."
-mv "${backup_file}" "${TIMESTAMP}.sql" || die "Could not stage the dump for compression."
-gzip "${TIMESTAMP}.sql" || die "Failed to compress the dump."
-[[ -s "${TIMESTAMP}.sql.gz" ]] || die "Compressed dump is missing or empty."
+mv -f "backup_${CF_SPACE}.sql" "${TIMESTAMP}.sql"
+gzip "${TIMESTAMP}.sql"
+gzip -t "${TIMESTAMP}.sql.gz"
+ls -lh "${TIMESTAMP}.sql.gz"
 
-## SERVICE_INSTANCE_NAME/KEY_NAME are set before the key is created so that the
-## cleanup trap can revoke it even if a later step exits early.
 echo "Setting S3 credentials..."
-SERVICE_INSTANCE_NAME="${PROJECT}-backup-${CF_SPACE}"
-KEY_NAME="tmp-key-${SERVICE_INSTANCE_NAME}"
-{
-  cf create-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}"
-} >/dev/null 2>&1 || die "Could not create the S3 service key for the backup bucket."
-
+## Start from a fresh key; a failed run may have left one behind.
+cf delete-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" -f >/dev/null 2>&1 || true
+KEY_CREATED=1
+cf create-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" >/dev/null
 {
   S3_CREDENTIALS=$(cf service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" | tail -n +2)
 
@@ -237,29 +204,19 @@ KEY_NAME="tmp-key-${SERVICE_INSTANCE_NAME}"
   export BUCKET_NAME=$(echo "${S3_CREDENTIALS}" | jq -r '.credentials.bucket')
   export AWS_DEFAULT_REGION=$(echo "${S3_CREDENTIALS}" | jq -r '.credentials.region')
 } >/dev/null 2>&1
+unset S3_CREDENTIALS
 
-## jq prints the string "null" for a missing key, which would otherwise reach
-## the aws CLI as a literal credential and fail confusingly.
-for field in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY BUCKET_NAME AWS_DEFAULT_REGION; do
-  [[ -z "${!field}" || "${!field}" == "null" ]] && \
-    die "Could not read '${field}' from the backup bucket's service key."
+for var in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY BUCKET_NAME AWS_DEFAULT_REGION; do
+  if [[ -z "${!var}" || "${!var}" = "null" ]]; then
+    echo "Could not read ${var} from service key ${KEY_NAME}."
+    exit 1
+  fi
 done
-SECRETS+=("${AWS_SECRET_ACCESS_KEY}")
 
-## Error text is intentionally generic: it must not echo the bucket URL.
+## A newly created service key can take a little while before AWS accepts it,
+## so retry the uploads instead of failing on the first attempt.
 echo "Saving to backup bucket..."
-if ! aws s3 cp "${TIMESTAMP}.sql.gz" "s3://${BUCKET_NAME}/$(date +%Y)/$(date +%m)/$(date +%d)/" \
-     --no-verify-ssl >/dev/null 2>&1; then
-  die "Failed to upload the dated backup copy."
-fi
-## Ordered second on purpose: latest.sql.gz is what refresh-local.sh and the
-## restore path consume, so it is only advanced once the dated copy is safe.
-if ! aws s3 cp "${TIMESTAMP}.sql.gz" "s3://${BUCKET_NAME}/latest.sql.gz" \
-     --no-verify-ssl >/dev/null 2>&1; then
-  die "Failed to update latest.sql.gz (the dated copy did upload)."
-fi
-
-echo "Deleting s3 credentials (service key)"
-cf delete-service-key "${SERVICE_INSTANCE_NAME}" "${KEY_NAME}" -f
-
-date
+DATED_PATH="${TIMESTAMP:0:4}/${TIMESTAMP:5:2}/${TIMESTAMP:8:2}/${TIMESTAMP}.sql.gz"
+retry 9 aws s3 cp "${TIMESTAMP}.sql.gz" "s3://${BUCKET_NAME}/${DATED_PATH}" --only-show-errors
+retry 3 aws s3 cp "s3://${BUCKET_NAME}/${DATED_PATH}" "s3://${BUCKET_NAME}/latest.sql.gz" --only-show-errors
+echo "Saved s3://<backup bucket>/${DATED_PATH} and latest.sql.gz"

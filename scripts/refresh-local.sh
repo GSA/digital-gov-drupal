@@ -189,10 +189,10 @@ import_db_archive() {
     exit 1
   fi
 
-  ## A dump can be a perfectly valid .gz and still be incomplete: the backup job
-  ## (scripts/pipeline/database-backup.sh) runs without `set -e` and sends
-  ## mysqldump's stderr to /dev/null, so a connection dropped mid-dump is
-  ## silently gzipped and uploaded as a short file. gunzip accepts that happily,
+  ## A dump can be a perfectly valid .gz and still be incomplete: before
+  ## DIGITAL-840 the backup job (scripts/pipeline/database-backup.sh) could
+  ## silently gzip and upload a dump cut short by a dropped connection, and
+  ## those archives are still in the bucket. gunzip accepts them happily,
   ## which is why the pipefail check above cannot catch it. mysqldump's last
   ## line is a completion trailer, so require it before importing -- otherwise
   ## the import "succeeds" and leaves a half-populated site that looks real.

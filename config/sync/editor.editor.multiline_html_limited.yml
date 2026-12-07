@@ -21,6 +21,7 @@ settings:
       properties:
         reversed: true
         startIndex: true
+        styles: false
       multiBlock: false
     linkit_extension:
       linkit_enabled: true

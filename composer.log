@@ -165,3 +165,23 @@ be4be046da5e145df1a2433d8811490f|Amy Farrell|feature/DIGITAL-857-dependency-upda
 458fe7ba7ac57b9f609e57347413768e|Amy Farrell|develop|Thu Oct  8 04:53:37 PM PDT 2026|./composer.sh require drupal/config_pages:^2.22
 e151c73dc8306d1236eadd47690c5fe7|Amy Farrell|feature/DIGITAL-879-composer-updates|Thu Oct  8 05:06:08 PM PDT 2026|./composer.sh update
 90a4a69803e8f48e116cc57f009ddcc3|Amy Farrell|feature/DIGITAL-879-composer-updates|Wed Oct 14 10:04:19 AM PDT 2026|./composer.sh require drupal/core-recommended:10.6.19 drupal/core-composer-scaffold:10.6.19 drupal/core-project-message:10.6.19 --update-with-all-dependencies
+1b797ddbef959ef1c458e38b55c9d62e|Amy Farrell|feature/DIGITAL-897-composer-updates|Fri Oct 23 02:21:57 PM PDT 2026|./composer.sh require drupal/core-recommended:10.6.20 drupal/core-composer-scaffold:10.6.20 drupal/core-project-message:10.6.20 --update-with-all-dependencies
+
+4f22350712924e555836469c362a4e24|Amy Farrell|feature/DIGITAL-897-composer-updates|Fri Oct 23 02:54:18 PM PDT 2026|./scripts/audit/deps-update --composer-only
+bfa59696c883e6b09ea96e0564c77537|Amy Farrell|feature/DIGITAL-897-composer-updates|Fri Oct 23 03:31:15 PM PDT 2026|./composer.sh update drupal/svg_image --with-all-dependencies
+5cb3b47dddcd119112d53c72fd0fe7d6|Amy Farrell|develop|Mon Nov 16 04:23:19 PM PST 2026|./composer.sh require drupal/core-recommended:10.6.21 drupal/core-composer-scaffold:10.6.21 drupal/core-project-message:10.6.21 --update-with-all-dependencies
+9e6584467a2fffbb026d0778aca6974f|Amy Farrell|feature/DIGITAL-912-composer-updates|Mon Nov 16 04:40:12 PM PST 2026|./scripts/audit/deps-update --composer-only
+d5303d2aa88c8b534ee8bd192c28f113|Amy Farrell|feature/DIGITAL-912-composer-updates|Mon Nov 16 04:46:14 PM PST 2026|./scripts/audit/deps-update --composer-only --minor
+401745c097ad6f0d64ec78658181cd55|arpage|feature/DIGITAL-926-deploydev|Wed Nov 18 19:41:34 EST 2026|./composer.sh require drupal/core-recommended:10.6.22 drupal/core-composer-scaffold:10.6.22 drupal/core-project-message:10.6.22 --update-with-all-dependencies
+ad00e70025d7eaf6b6050e4dba7b28ac|arpage|release/1.27.1|Wed Nov 25 20:16:31 UTC 2026|./composer.sh require drupal/core-recommended:10.6.23 drupal/core-composer-scaffold:10.6.23 drupal/core-project-message:10.6.23 --update-with-all-dependencies
+26e80a35db1a34dfc862a683fac67ee9|arpage|feature/DIGITAL-911-d11-upgrade-prep|Tue Nov 17 11:44:51 EST 2026|./composer.sh require --dev consolidation/robo:~5.1.0 -w --ignore-platform-reqs
+ba6b2268a060599fe670910ee57720e0|arpage|feature/DIGITAL-911-d11-upgrade-prep|Tue Nov 17 12:00:43 EST 2026|lando composer remove drupal/upgrade_status --no-update && lando composer require --dev drupal/upgrade_status:5.0.0
+d7b11467f76f5388d5126aa61554e35d|arpage|feature/DIGITAL-915-d11-log-stdout-3|Tue Nov 17 12:42:21 EST 2026|lando composer require drupal/log_stdout:^3.0
+b4981de9f266547d7bcef29d3bdb8ad2|arpage|feature/DIGITAL-911-d11-workahead|Wed Nov 18 11:13:06 EST 2026|git checkout --theirs composer.lock (develop) && lando composer update drupal/upgrade_status drupal/log_stdout consolidation/robo dekor/php-array-table
+c16aa27889e5a6f5ab508049821930e6|arpage|feature/DIGITAL-911-d11-upgrade-prep|Mon Nov 30 18:57:22 UTC 2026|./composer.sh update drupal/upgrade_status consolidation/robo --no-interaction
+b19ffcb7856040131b1b1d3b533d45be|arpage|feature/DIGITAL-911-d11-upgrade-prep|Mon Nov 30 18:57:44 UTC 2026|./composer.sh update drupal/upgrade_status --no-interaction
+cb3a2fa767aea9bc1f79252945fbd536|arpage|feature/DIGITAL-915-d11-log-stdout-3|Mon Nov 30 18:58:36 UTC 2026|./composer.sh update drupal/log_stdout --no-interaction
+91e3d6f49ada35831b97f5a1cbd7e3b6|arpage|feature/DIGITAL-920-d11-core-bump|Tue Dec  1 19:17:54 UTC 2026|./composer.sh update drupal/core-recommended drupal/core-composer-scaffold drupal/core-project-message drupal/core-dev consolidation/robo drush/drush -W --no-interaction
+576fbcaea107abdf5ef947a74292d028|Jacob Yeager|develop|Mon Nov 23 15:10:56 EST 2026|./scripts/audit/deps-update
+6b5873aae138c2cc6ed6ba4239e204e5|Jacob Yeager|feature/DIGITAL-930-weekly-O&M-11-23-26|Wed Dec  2 13:31:51 EST 2026|git checkout --theirs composer.lock (develop) && composer update --no-install aws/aws-sdk-php:3.404.1 drupal/autologout:2.0.5 drupal/core-dev:10.6.23 drupal/js_cookie:1.0.3 drupal/linkit:7.0.19 league/csv:9.28.1 mtdowling/jmespath.php:2.9.4
+caa7e0e1c1a19e10c79566f685d24086|Amy Farrell|feature/DIGITAL-930-weekly-O&M-11-23-26|Fri Dec  4 04:27:55 PM PST 2026|./composer.sh update --lock
