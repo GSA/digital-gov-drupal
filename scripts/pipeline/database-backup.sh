@@ -3,6 +3,14 @@
 ## `bash -e -o pipefail`: any failing command ends the step, so cleanup lives
 ## in an EXIT trap rather than at the bottom of the script.
 
+## Fail early and legibly rather than building paths like "backup_.sql".
+for required in PROJECT CF_SPACE DATABASE_BACKUP_BASTION_NAME TIMESTAMP; do
+  if [[ -z "${!required:-}" ]]; then
+    echo "::error::Required environment variable ${required} is not set."
+    exit 1
+  fi
+done
+
 BASTION_APP="${PROJECT}-${DATABASE_BACKUP_BASTION_NAME}-${CF_SPACE}"
 SERVICE_INSTANCE_NAME="${PROJECT}-backup-${CF_SPACE}"
 KEY_NAME="tmp-key-${SERVICE_INSTANCE_NAME}"
@@ -101,11 +109,11 @@ fi
 ## Create variables and credential file for MySQL login.
 echo "Backing up '${CF_SPACE}' database..."
 {
-  host=$(grep -i host backup.txt | awk '{print $2}')
-  port=$(grep -i port backup.txt | awk '{print $2}')
-  username=$(grep -i username backup.txt | awk '{print $2}')
-  password=$(grep -i password backup.txt | awk '{print $2}')
-  dbname=$(grep -i '^name' backup.txt | awk '{print $2}')
+  host=$(grep -i '^host:' backup.txt | awk '{print $2}')
+  port=$(grep -i '^port:' backup.txt | awk '{print $2}')
+  username=$(grep -i '^username:' backup.txt | awk '{print $2}')
+  password=$(grep -i '^password:' backup.txt | awk '{print $2}')
+  dbname=$(grep -i '^name:' backup.txt | awk '{print $2}')
 
   mkdir -p ~/.mysql && chmod 0700 ~/.mysql
 
