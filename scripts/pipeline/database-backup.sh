@@ -164,11 +164,11 @@ close_prod_ssh
 ## Create variables and credential file for MySQL login.
 echo "Backing up '${CF_SPACE}' database..."
 {
-  host=$(cat backup.txt | grep -i host | awk '{print $2}')
-  port=$(cat backup.txt | grep -i port | awk '{print $2}')
-  username=$(cat backup.txt | grep -i username | awk '{print $2}')
-  password=$(cat backup.txt | grep -i password | awk '{print $2}')
-  dbname=$(cat backup.txt | grep -i '^name' | awk '{print $2}')
+  host=$(grep -i '^host:' backup.txt | awk '{print $2}')
+  port=$(grep -i '^port:' backup.txt | awk '{print $2}')
+  username=$(grep -i '^username:' backup.txt | awk '{print $2}')
+  password=$(grep -i '^password:' backup.txt | awk '{print $2}')
+  dbname=$(grep -i '^name:' backup.txt | awk '{print $2}')
 } >/dev/null 2>&1
 
 ## Validated out here rather than inside the muted block, so a parse failure is

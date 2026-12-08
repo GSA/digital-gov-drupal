@@ -103,7 +103,7 @@ To load a backup into your local site, see [Refreshing your local from Cloud.gov
   echo "deb https://packages.cloudfoundry.org/debian stable main" | sudo tee /etc/apt/sources.list.d/cloudfoundry-cli.list
   sudo apt-get update
   sudo apt-get install cf8-cli
-  cf install-plugin https://github.com/cloud-gov/cf-service-connect/releases/download/v1.1.4/cf-service-connect_linux_amd64
+  cf install-plugin -f https://github.com/cloud-gov/cf-service-connect/releases/download/v2.0.2/cf-service-connect_linux_amd64
   ```
 
 - jq
@@ -168,7 +168,7 @@ To load a backup into your local site, see [Refreshing your local from Cloud.gov
   ```bash
   brew install cloudfoundry/tap/cf-cli@8
   # Apple silicon; on an Intel Mac use cf-service-connect_darwin_amd64.
-  cf install-plugin https://github.com/cloud-gov/cf-service-connect/releases/download/v1.1.4/cf-service-connect_darwin_arm64
+  cf install-plugin -f https://github.com/cloud-gov/cf-service-connect/releases/download/v2.0.2/cf-service-connect_darwin_arm64
   ```
 
 - coreutils (only `scripts/download_backup.sh` checks for it)
@@ -336,6 +336,7 @@ This directory has additional configuration settings for the [php buildpack](htt
 - `php/fpm.d/stdout.conf`: sends PHP-FPM worker output to the app's log.
 - `php/php.ini.d/extensions.ini`: loads the PHP extensions the site needs: apcu, igbinary, imagick, pdo_mysql, redis, sodium and zip, plus opcache. To find additional modules that are supported, [check this file](https://github.com/cloudfoundry/php-buildpack/blob/master/manifest.yml). Scroll down to the version of PHP you are utilizing, and look for the `dependencies` section.
 - `php/php.ini.d/memory_limit.ini`: sets PHP's `memory_limit` to 512M.
+- `php/php.ini.d/uploads.ini`: sets the maximum upload size (`upload_max_filesize`, `post_max_size`). The WAF's `SecRequestBodyLimit` in `terraform/applications/nginx-waf/modsecurity/modsecurity.conf` must be at least `post_max_size`, or larger uploads get a 403 from the WAF.
 - `options.json`: bootstrapping options for the php buildpack.
   - `PHP_VERSION`: `{PHP_83_LATEST}`. For valid values, [check this file](https://github.com/cloudfoundry/php-buildpack/blob/master/defaults/options.json).
   - `COMPOSER_INSTALL_OPTIONS`: options for the buildpack's `composer install`. `cloudgov-deploy-app.yml` removes `--no-dev` outside prod.

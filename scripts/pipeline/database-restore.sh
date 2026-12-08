@@ -41,6 +41,10 @@ stop_tunnel() {
 wait_for_tunnel() {
   local waited=0
   until grep -q 'Press Control-C to stop.' restore.txt 2>/dev/null; do
+    ## The plugin's own error is on stderr, already in the log; restore.txt is
+    ## not echoed because it can hold credentials.
+    kill -0 "${TUNNEL_PID}" 2>/dev/null || \
+      die "cf connect-to-service exited before the tunnel was ready."
     [[ ${waited} -ge ${TUNNEL_TIMEOUT} ]] && \
       die "Timed out after ${TUNNEL_TIMEOUT}s waiting for the database tunnel."
     echo "Waiting for tunnel..."

@@ -32,8 +32,9 @@ if (isset($lando_info->database)) {
     case 'mariadb':
     case 'drupal-mariadb':
       $databases['default']['default'] += [
-        'namespace' => 'Drupal\\Core\\Database\\Driver\\mysql',
+        'namespace' => 'Drupal\\mysql\\Driver\\Database\\mysql',
         'driver' => 'mysql',
+        'autoload' => 'core/modules/mysql/src/Driver/Database/mysql/',
       ];
       break;
 
@@ -60,14 +61,6 @@ if (isset($lando_info->cache->type)) {
           $lando_info->cache->internal_connection->host,
           $lando_info->cache->internal_connection->port
         );
-      }
-      break;
-
-    case 'memcached':
-      require 'settings.memcache.php';
-      if (function_exists('_settings_memcache')) {
-        $memcache_host = implode(':', (array)$lando_info->cache->internal_connection);
-        _settings_memcache($settings, $memcache_host);
       }
       break;
 
