@@ -50,10 +50,10 @@ data "cloudfoundry_service" "this" {
   space         = try(data.cloudfoundry_space.this.id, null)
 }
 
-data "cloudfoundry_asg" "trusted_local_networks_egress" {
-    name = "trusted_local_networks_egress"
-}
+# data "cloudfoundry_asg" "trusted_local_networks_egress" {
+#     name = "trusted_local_networks_egress"
+# }
 
-data "cloudfoundry_asg" "public_networks_egress" {
-    name = "public_networks_egress"
-}
+# data "cloudfoundry_asg" "public_networks_egress" {
+#     name = "public_networks_egress"
+# }
