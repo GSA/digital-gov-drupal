@@ -25,11 +25,17 @@ s3_temp_key_name() {
 S3_CLEANUP_SERVICES=()
 
 ## Remove every temp key created during this invocation. Safe to call repeatedly.
+## Always returns 0: it runs from an EXIT trap, and the pipeline sources these
+## scripts under `bash -e`, so a failing last command here would turn a
+## successful run into a failed one.
 s3_cleanup_temp_keys() {
   local svc
   for svc in "${S3_CLEANUP_SERVICES[@]:-}"; do
-    [[ -n "${svc}" ]] && delete_s3_credentials "${svc}"
+    if [[ -n "${svc}" ]]; then
+      delete_s3_credentials "${svc}"
+    fi
   done
+  return 0
 }
 
 ## Register a service for automatic temp-key cleanup on process exit. Call this
@@ -70,5 +76,58 @@ delete_s3_credentials() {
   local service_instance_name="$1"
   local key_name
   key_name="$(s3_temp_key_name "${service_instance_name}")"
-  cf delete-service-key "${service_instance_name}" "${key_name}" -f >/dev/null 2>&1
+  cf delete-service-key "${service_instance_name}" "${key_name}" -f >/dev/null 2>&1 || true
+}
+
+## Check the values read from get_s3_credentials. A failed cf call there yields
+## empty or "null" values rather than an error, so check before using them.
+## Usage: s3_require_credentials <service> <access_key> <secret_key> <bucket> <region>
+## Never prints the values themselves.
+s3_require_credentials() {
+  local service_instance_name="$1"
+  shift
+  local value
+  for value in "$@"; do
+    if [[ -z "${value}" || "${value}" == "null" ]]; then
+      echo "Error: could not read S3 credentials for service '${service_instance_name}'." >&2
+      echo "Check that the service exists in this space and that the cf session is valid." >&2
+      return 1
+    fi
+  done
+}
+
+## Run a command up to <attempts> times, <delay> seconds apart.
+## Usage: s3_retry <attempts> <delay> <command> [args...]
+s3_retry() {
+  local attempts="$1" delay="$2"
+  shift 2
+  local n=1
+  until "$@"; do
+    if (( n >= attempts )); then
+      echo "Error: failed after ${attempts} attempts: $1 $2 $3" >&2
+      return 1
+    fi
+    echo "Attempt ${n}/${attempts} failed; retrying in ${delay}s..."
+    sleep "${delay}"
+    n=$((n + 1))
+  done
+}
+
+## A newly created service key can take a little while before S3 accepts it
+## (the first request fails with 403/InvalidAccessKeyId). Poll the bucket until
+## the key works. Expects the AWS_* credentials in the environment.
+## Usage: s3_wait_for_access <bucket> [attempts=12] [delay=10]
+s3_wait_for_access() {
+  local bucket="$1" attempts="${2:-12}" delay="${3:-10}"
+  local n=1 output
+  until output=$(aws s3api head-bucket --bucket "${bucket}" 2>&1 >/dev/null); do
+    if (( n >= attempts )); then
+      echo "Error: S3 still rejects the new credentials after ${attempts} attempts:" >&2
+      echo "${output}" >&2
+      return 1
+    fi
+    echo "Waiting for S3 to accept the new credentials (${n}/${attempts})..."
+    sleep "${delay}"
+    n=$((n + 1))
+  done
 }
