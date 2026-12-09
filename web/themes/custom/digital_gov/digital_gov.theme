@@ -11,6 +11,7 @@ use Drupal\Component\Serialization\Yaml;
 use Drupal\Component\Utility\Html;
 use Drupal\convert_text\ConvertText;
 use Drupal\Core\Datetime\DrupalDateTime;
+use Drupal\Core\Extension\ThemeSettingsProvider;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
@@ -303,7 +304,7 @@ function digital_gov_theme(): array {
  */
 function digital_gov_preprocess_block__site_wrapper_header(&$variables) {
   $variables['theme_path'] = \Drupal::theme()->getActiveTheme()->getPath();
-  $variables['logo_url'] = theme_get_setting('logo.url');
+  $variables['logo_url'] = \Drupal::service(ThemeSettingsProvider::class)->getSetting('logo.url');
   $site_config = \Drupal::config('system.site');
   $variables['site_name'] = $site_config->get('name');
   $variables['site_slogan'] = $site_config->get('slogan');
