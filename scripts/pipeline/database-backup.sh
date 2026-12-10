@@ -101,11 +101,11 @@ fi
 ## Create variables and credential file for MySQL login.
 echo "Backing up '${CF_SPACE}' database..."
 {
-  host=$(grep -i host backup.txt | awk '{print $2}')
-  port=$(grep -i port backup.txt | awk '{print $2}')
-  username=$(grep -i username backup.txt | awk '{print $2}')
-  password=$(grep -i password backup.txt | awk '{print $2}')
-  dbname=$(grep -i '^name' backup.txt | awk '{print $2}')
+  host=$(grep -i '^host:' backup.txt | awk '{print $2}')
+  port=$(grep -i '^port:' backup.txt | awk '{print $2}')
+  username=$(grep -i '^username:' backup.txt | awk '{print $2}')
+  password=$(grep -i '^password:' backup.txt | awk '{print $2}')
+  dbname=$(grep -i '^name:' backup.txt | awk '{print $2}')
 
   mkdir -p ~/.mysql && chmod 0700 ~/.mysql
 
