@@ -109,24 +109,27 @@ done < <(jq -r '.locks // {} | to_entries[] | "\(.key)\t\(.value)"' "$FINDINGS")
 FCOUNT="$(jq '.findings | length' "$FINDINGS")"
 
 # jq: which list entry (if any) records an advisory for a finding. Same match
-# as the scripts use, by ID string: the ID deps-update printed is one of the
-# advisory's IDs.
-FLAG_JQ='
+# as the scripts use (ra_hits), by ID string: the ID deps-update printed is one
+# of the advisory's IDs. An entry past its review_by no longer suppresses the
+# advisory, so the item is marked REVIEW OVERDUE and -i stops on it again.
+# Programs using it need --slurpfile reviewed and --arg today.
+FLAG_JQ="$RA_JQ_DEFS"'
 def covered($f; $id):
-  [ $reviewed[0][]
-    | select(.context == $f.context
-             and (.advisory | ascii_upcase) == ($id | ascii_upcase)
-             and ((.package // "") == "" or .package == $f.package)) ] | first;
+  ra_hits([$id]; $f.context; $f.package) as $h
+  | ($h | map(select(ra_expired | not)) | first) // ($h | first);
 def flagnote($f):
   [ $f.advisories[] | covered($f; .id) ] as $c
-  | if ($c | length) > 0 and all($c[]; . != null)
-    then "  [\($c | map("\(.status): \(.ticket)") | unique | join(", "))]"
-    elif any($c[]; . != null) then "  [partly flagged]"
-    else "" end;
+  | ($c | map(select(. != null))) as $hit
+  | if ($hit | length) == 0 then ""
+    elif any($hit[]; ra_expired)
+    then "  [REVIEW OVERDUE: \($hit | map(select(ra_expired) | "\(.status) \(.ticket), review_by \(.review_by)") | unique | join("; "))]"
+    elif ($hit | length) == ($c | length)
+    then "  [\($hit | map("\(.status): \(.ticket)") | unique | join(", "))]"
+    else "  [partly flagged]" end;
 '
 
 list_findings() {
-  jq -r --slurpfile reviewed "$TMP/reviewed.json" "$FLAG_JQ"'
+  jq -r --slurpfile reviewed "$TMP/reviewed.json" --arg today "$RA_TODAY" "$FLAG_JQ"'
     "Findings from the deps-update run of \(.generated) on \(.branch) (\(.commit)):\n",
     ( .findings[]
       | . as $f
@@ -202,11 +205,20 @@ if [ "$PRUNE" = 1 ]; then
   STALE="$(jq -c '[.reviewed[]? | select(.state == "not-reported")
                    | {advisory, context, package: (.package // "")}]' "$FINDINGS")"
   if [ "$(jq length <<<"$STALE")" = 0 ]; then
-    info "nothing to prune — the last deps-update run saw every entry it checked still reported"
+    CHECKED="$(jq '[.reviewed[]? | select(.state == "suppressed" or .state == "overdue")] | length' "$FINDINGS")"
+    UNCHECKED="$(jq '[.reviewed[]? | select(.state == "not-checked" or .state == "audit-failed")] | length' "$FINDINGS")"
+    if [ "$CHECKED" = 0 ] && [ "$UNCHECKED" != 0 ]; then
+      info "nothing to prune — the last deps-update run checked none of the entries ($UNCHECKED not checked, e.g. a --composer-only run or a failed audit); a full run can tell which are stale"
+    elif [ "$UNCHECKED" != 0 ]; then
+      info "nothing to prune — every entry the last deps-update run checked is still reported ($UNCHECKED not checked this run)"
+    else
+      info "nothing to prune — the last deps-update run saw every entry still reported"
+    fi
     exit 0
   fi
   MATCH='def stale($stale): . as $e
-    | any($stale[]; .advisory == $e.advisory and .context == ($e.context | ltrimstr("./"))
+    | any($stale[]; (.advisory | ascii_upcase) == ($e.advisory | ascii_upcase)
+                    and .context == ($e.context | ltrimstr("./"))
                     and .package == ($e.package // ""));'
   if [ "$(jq --argjson stale "$STALE" "$MATCH"'[.[] | select(stale($stale))] | length' "$RA_FILE")" = 0 ]; then
     info "nothing to prune — the entries the last run no longer saw are already gone"
@@ -241,14 +253,19 @@ if [ "$INTERACTIVE" = 1 ]; then
   [ "$FCOUNT" -gt 0 ] || { info "no findings to flag"; exit 0; }
   LAST_TICKET=""
   CHANGED=0
+  SHOWN=0
   for n in $(seq 1 "$FCOUNT"); do
-    NOTE="$(jq -r --argjson n "$n" --slurpfile reviewed "$TMP/reviewed.json" "$FLAG_JQ"'
+    NOTE="$(jq -r --argjson n "$n" --slurpfile reviewed "$TMP/reviewed.json" --arg today "$RA_TODAY" "$FLAG_JQ"'
       .findings[] | select(.n == $n) | . as $f | flagnote($f)' "$FINDINGS")"
-    case "$NOTE" in *"[partly"*|"") : ;; *) continue ;; esac
+    case "$NOTE" in *"[partly"*|*"[REVIEW OVERDUE"*|"") : ;; *) continue ;; esac
+    SHOWN=$((SHOWN + 1))
     echo >&2
-    jq -r --argjson n "$n" '.findings[] | select(.n == $n)
-      | "#\(.n) \(.kind | ascii_upcase): \(.package) — \(.severity) — \(.context)",
+    jq -r --argjson n "$n" --arg note "$NOTE" '.findings[] | select(.n == $n)
+      | "#\(.n) \(.kind | ascii_upcase): \(.package) — \(.severity) — \(.context)\($note)",
         (.advisories[] | "    \(.id) (\(.severity)): \(.title)")' "$FINDINGS" >&2
+    case "$NOTE" in
+      *"[REVIEW OVERDUE"*) echo "  Past its review_by date, so reported again: re-flag it to re-review (a new review by date, or none), or [s]kip." >&2 ;;
+    esac
     while :; do
       printf '  [t]icketed, [i]gnore (false positive), [v]iew full text, [s]kip, [q]uit? ' >&2
       read -r ANS || ANS=q
@@ -284,12 +301,20 @@ if [ "$INTERACTIVE" = 1 ]; then
       esac
     done
   done
+  [ "$SHOWN" -gt 0 ] || info "every item is already flagged — nothing to step through (scripts/audit/deps-flag lists them)"
   [ "$CHANGED" = 1 ] && info "review with: git diff scripts/audit/reviewed-advisories.json"
   exit 0
 fi
 
-list_findings
+LISTING="$(list_findings)"
+printf '%s\n' "$LISTING"
 echo
+case "$LISTING" in
+  *"[REVIEW OVERDUE"*)
+    echo "REVIEW OVERDUE items are past their review_by date and reported again by deps-update."
+    echo "Re-flag them to re-review (with a new --review-by, or none), or remove the entry."
+    echo ;;
+esac
 echo "Record items with:  scripts/audit/deps-flag <#>... --ticketed <TICKET>"
 echo "                    scripts/audit/deps-flag <#> --ignore --ticket <TICKET> --reason \"...\""
 echo "or step through them: scripts/audit/deps-flag -i"

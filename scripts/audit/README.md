@@ -45,6 +45,11 @@ an advisory is no longer reported, its entry shows as *no longer reported*.
 After that `deps-update` run, `scripts/audit/deps-flag --prune` removes those
 entries. For a ticketed entry, that's also a hint the ticket can be closed.
 
+An entry past its `review_by` date is *review overdue*: `deps-update` reports
+the advisory again, and `deps-flag` marks the item `REVIEW OVERDUE` (`-i`
+stops on it). Flag the item again to re-review it. The entry is updated in
+place, with a new `--review-by` date or none.
+
 `deps-flag` reads the items from the last `deps-update` run that got as far
 as its final section. `--dry-run`, `--preflight-only`, and answering no at
 "Proceed with the plan above?" all stop earlier, so they don't save any.

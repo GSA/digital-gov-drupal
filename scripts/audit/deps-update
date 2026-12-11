@@ -1677,16 +1677,23 @@ echo '(includes Drupal severities "Moderately critical" and up; re-audited just 
 POST="$TMP/post"; mkdir -p "$POST"
 RA_SPECS=()
 RA_AUDITED=()
+# Targets whose list below could not be built. Without this, a failed audit or
+# ticket program would look the same as a clean result ("None — ...").
+UNCHECKED=()
 if [ "$DO_COMPOSER" = 1 ]; then
   info "re-auditing composer..."
   composer_run audit --format=json --no-interaction >"$POST/composer-audit.json" 2>/dev/null || true
-  jq -e . "$POST/composer-audit.json" >/dev/null 2>&1 || echo '{}' >"$POST/composer-audit.json"
-  jq -c "$RA_JQ_DEFS
+  if ! jq -e 'type == "object" and has("advisories")' "$POST/composer-audit.json" >/dev/null 2>&1; then
+    UNCHECKED+=("composer: the audit did not return JSON (run: ./composer.sh audit)")
+    echo '{}' >"$POST/composer-audit.json"
+  elif ! jq -c "$RA_JQ_DEFS
 $(cat "$TMP/tickets-composer.jq")" \
         --rawfile plan "$PLAN/composer.tsv" \
         --slurpfile lock composer.lock \
         --slurpfile reviewed "$TMP/reviewed.json" --arg today "$RA_TODAY" \
-        "$POST/composer-audit.json" >>"$TMP/findings.ndjson" 2>/dev/null || true
+        "$POST/composer-audit.json" >>"$TMP/findings.ndjson" 2>"$TMP/tickets-err.txt"; then
+    UNCHECKED+=("composer: building its items failed: $(head -c 300 "$TMP/tickets-err.txt" | tr '\n' ' ')")
+  fi
   RA_SPECS+=("composer|composer.lock|$POST/composer-audit.json")
   RA_AUDITED+=(composer.lock)
 fi
@@ -1695,14 +1702,18 @@ if [ "$DO_NPM" = 1 ]; then
     IFS='|' read -r slug label dir <<<"$t"
     info "re-auditing $label..."
     npm_run "$dir" audit --json >"$POST/npm-audit--$slug.json" 2>/dev/null || true
-    jq -e . "$POST/npm-audit--$slug.json" >/dev/null 2>&1 || echo '{}' >"$POST/npm-audit--$slug.json"
+    if ! jq -e 'type == "object" and has("vulnerabilities")' "$POST/npm-audit--$slug.json" >/dev/null 2>&1; then
+      UNCHECKED+=("$label: the audit did not return results (run: npm audit in $dir)")
+      echo '{}' >"$POST/npm-audit--$slug.json"
+    fi
     # $scope, not $label: "label" is a reserved word in jq 1.6, where the
     # variable $label is a compile error (jq 1.7+ accepts it).
     jq -c "$RA_JQ_DEFS
 $(cat "$TMP/tickets-npm.jq")" \
           --arg scope "$label" --arg dir "$dir" --arg ctx "$(ra_npm_context "$dir")" \
           --slurpfile reviewed "$TMP/reviewed.json" --arg today "$RA_TODAY" \
-          "$POST/npm-audit--$slug.json" >>"$TMP/findings.ndjson" 2>/dev/null || true
+          "$POST/npm-audit--$slug.json" >>"$TMP/findings.ndjson" 2>"$TMP/tickets-err.txt" \
+      || UNCHECKED+=("$label: building its items failed: $(head -c 300 "$TMP/tickets-err.txt" | tr '\n' ' ')")
     RA_SPECS+=("npm|$(ra_npm_context "$dir")|$POST/npm-audit--$slug.json")
     RA_AUDITED+=("$(ra_npm_context "$dir")")
   done
@@ -1720,9 +1731,17 @@ jq -s '
 ' "$TMP/findings.ndjson" >"$TMP/findings.json"
 TICKETS="$(jq '[.[] | select(.kind == "ticket")] | length' "$TMP/findings.json")"
 ACTIONS="$(jq '[.[] | select(.kind == "action")] | length' "$TMP/findings.json")"
+if [ "${#UNCHECKED[@]}" -gt 0 ]; then
+  echo
+  echo "WARNING: these were NOT checked, so the list below is incomplete:"
+  printf '  - %s\n' "${UNCHECKED[@]}"
+fi
 if [ "$((TICKETS + ACTIONS))" -gt 0 ]; then
   echo
   jq -r '.[].text' "$TMP/findings.json"
+elif [ "${#UNCHECKED[@]}" -gt 0 ]; then
+  echo
+  echo "No items from the targets that were checked. Rerun once the problems above are fixed."
 else
   echo
   echo "None — no high/critical vulnerabilities remain in these dependencies."
