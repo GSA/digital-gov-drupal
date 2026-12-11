@@ -23,7 +23,7 @@ class ECShortcodesCardPolicy extends EmbeddedContentPluginBase implements Embedd
 
   use StringTranslationTrait;
 
-  public function __construct(private AliasManagerInterface $aliasManager, array $configuration, string $plugin_id, array $plugin_definition) {
+  public function __construct(protected AliasManagerInterface $aliasManager, array $configuration, string $plugin_id, array $plugin_definition) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 

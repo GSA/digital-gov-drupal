@@ -1,7 +1,7 @@
 {
   "patches": {
     "drupal/core":{
-      "project/drupal/issues/2916377: Allow more characters in CSS identifiers": "https://www.drupal.org/files/issues/2024-11-11/2916377-53.patch"
+      "project/drupal/issues/2916377: Allow more characters in CSS identifiers": "./patches/core-2916377-css-identifiers_d11.patch"
     },
     "drupal/core-composer-scaffold": {
       "Disable drupal/core from scaffolding without being in composer.extra.drupal-scaffold.allowed-packages in that way one has more control of when new scaffolding is added.": "./patches/drupal.core-composer-scaffold.implicit-drupal-core-disable.patch"
@@ -20,7 +20,8 @@
     },
     "drupal/openid_connect": {
       "/project/openid_connect/issues/3266205#comment-16669343: PKCE support. Replaces the #37 patch, which no longer applies to 3.0.0-alpha8": "patches/openid_connect-pkce-optional-3266205-58.patch",
-      "DIGITAL-833: config schema for the use_pkce key added by the PKCE patch (missing upstream)": "patches/openid_connect-pkce-config-schema.patch"
+      "DIGITAL-833: config schema for the use_pkce key added by the PKCE patch (missing upstream)": "patches/openid_connect-pkce-config-schema.patch",
+      "DIGITAL-939: SA-CONTRIB-2026-345/346 - require exact (case-insensitive) email match when connecting existing users; no upstream 3.x fix yet": "patches/openid_connect-exact-email-match-sa-contrib-2026-346.patch"
     },
     "drupal/redis": {
       "Avoid the AWS-disabled Redis CONFIG command": "patches/redis-no-config-command.patch"

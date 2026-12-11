@@ -117,7 +117,12 @@ locals {
         }
 
         ## Maximum amount of memory the application can use.
-        memory = 172
+        ## Idles at ~115M. ModSecurity buffers request bodies (up to 68 MiB,
+        ## see modsecurity.conf) in memory and copies them several times while
+        ## inspecting; at 512M a ~63 MiB upload got the nginx worker OOM-killed
+        ## (502). 1024 is what fits the org memory quota (16G) with prod's two
+        ## instances and room for rolling Drupal deploys and 1G tasks.
+        memory = 1024
 
         ## Addional network policies to add to the application.
         ## Format: name of the application and the port it is listening on.
