@@ -19,13 +19,24 @@ locals {
     ])
   ...)
 
+  managed = {
+    for key, value in try(var.env.services, {}) : key => value
+    if !var.skip_service_instances &&
+       value.service_type != "user-provided"
+  }
+
+  service_keys = {
+    for key, value in local.managed : key => value
+    if try(value.service_key, false)
+  }
+
   # service_accounts = transpose(
   #   merge(
   #     flatten(
   #       [
   #         for service_key, service_value in try(var.env.services, {}) : {
             
-  #           nonsensitive(cloudfoundry_service_key.this[service_key].id) = try(service_value.spaces, [])
+  #           nonsensitive(cloudfoundry_service_credential_binding.key[service_key].id) = try(service_value.spaces, [])
   #           } if try(var.env.org_manager, false) && service_value.service_type == "cloud-gov-service-account"
   #       ]
   #     )
@@ -33,41 +44,53 @@ locals {
   # )
 }
 
-resource "cloudfoundry_service_key" "this" {
-  for_each = {
-    for key, value in try(var.env.services, {}) : key => value
-    if !var.skip_service_instances &&
-       value.service_type != "user-provided" &&
-       try(value.service_key, false)
+resource "cloudfoundry_service_instance" "managed" {
+  for_each = local.managed
+
+  name                  = format(var.env.name_pattern, each.key)
+  type                  = "managed"
+  space                 = var.cloudfoundry.space.id
+  service_offering_name = each.value.service_type
+  service_plan_name     = each.value.service_plan
+  parameters            = try(each.value.json_params, null)
+  tags                  = length(try(each.value.tags, [])) > 0 ? each.value.tags : null
+
+  lifecycle {
+    ## The aws-broker can't report an instance's parameters back, so they are
+    ## never in state for an imported instance, and OpenTofu would otherwise
+    ## send them to the broker again as an update on every run. Parameters
+    ## apply when the instance is created; change an existing instance with
+    ## `cf update-service -c`.
+    ignore_changes = [parameters]
   }
-  
-  name = format("%s-%s-%s", format(var.env.name_pattern, each.key), each.key, "svckey")
-  service_instance = cloudfoundry_service_instance.this[each.key].id
 }
 
-resource "cloudfoundry_service_instance" "this" {
-  for_each = {
-    for key, value in try(var.env.services, {}) : key => value
-    if !var.skip_service_instances &&
-       value.service_type != "user-provided"
-  }
+## Service keys, so other applications and the pipeline can read credentials.
+resource "cloudfoundry_service_credential_binding" "key" {
+  for_each = local.service_keys
 
-  name                            = format(var.env.name_pattern, each.key)
-  json_params                     = try(each.value.json_params, null)
-  replace_on_params_change        = try(each.value.replace_on_params_change, false)
-  replace_on_service_plan_change  = try(each.value.replace_on_service_plan_change, false)
-  space                           = var.cloudfoundry.space.id
-  service_plan                    = var.cloudfoundry.services[each.key].service_plans[each.value.service_plan]
-  tags                            = try(each.value.tags, [])
+  type             = "key"
+  name             = format("%s-%s-%s", format(var.env.name_pattern, each.key), each.key, "svckey")
+  service_instance = cloudfoundry_service_instance.managed[each.key].id
 }
 
-resource "cloudfoundry_user_provided_service" "this" {
+## The binding resource doesn't expose credentials; this data source does.
+data "cloudfoundry_service_credential_binding_details" "key" {
+  for_each = cloudfoundry_service_credential_binding.key
+
+  type             = "key"
+  name             = each.value.name
+  service_instance = each.value.service_instance
+}
+
+resource "cloudfoundry_service_instance" "user_provided" {
   for_each = local.credentials
 
-  name              = format(var.env.name_pattern, each.key)
-  space             = var.cloudfoundry.space.id
-  credentials_json  = jsonencode(try(each.value.credentials, {}))
-  tags              = try(each.value.tags, [])
+  name        = format(var.env.name_pattern, each.key)
+  type        = "user-provided"
+  space       = var.cloudfoundry.space.id
+  credentials = jsonencode(try(each.value.credentials, {}))
+  tags        = length(try(each.value.tags, [])) > 0 ? each.value.tags : null
 }
 
 # resource "cloudfoundry_space_users" "this" {

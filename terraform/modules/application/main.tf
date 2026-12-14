@@ -26,16 +26,25 @@ locals {
     ])
   ...)
 
-  service_bindings = merge(
-    flatten(
-      [ 
-        for key, value in try(var.env.services, {}) : {
-          #svc_value.name => svc_value
-          "${key}" = value
-        }
-      ]
-    )
-  ...)
+  ## Environment variables for each application.
+  environment = {
+    for key, value in try(var.env.apps, {}) :
+    key => merge(try(value.environment, {}), try(var.additional_environmental_variables, {}))
+  }
+
+  ## Names of the service instances to bind to each application: services
+  ## from the calling configuration that list the app in their
+  ## `applications`, plus the app's own services_external.
+  app_service_bindings = {
+    for app_key, app in try(var.env.apps, {}) : app_key => distinct(concat(
+      [
+        for svc_key, svc in try(var.env.services, {}) :
+        svc.service_type == "user-provided" ? var.services.user_provided[svc_key].name : var.services.instance[svc_key].name
+        if contains(try(svc.applications, []), app_key)
+      ],
+      compact(try(app.services_external, []))
+    ))
+  }
 }
 
 resource "local_sensitive_file" "this" {
@@ -78,68 +87,50 @@ data "archive_file" "this" {
   ]
 }
 
-resource "cloudfoundry_app" "this" {
+resource "cloudfoundry_app" "app" {
   for_each = {
     for key, value in try(var.env.apps, {}) : key => value
   }
-  
-  buildpack = try(each.value.buildpack, null)
-  buildpacks = try(each.value.buildpacks, null)
-  command = try(each.value.command, null)
-  disk_quota = try(each.value.disk_quota, try(var.env.defaults.disk_quota, 1024))
-  docker_credentials = try(each.value.docker_credentials, null)
-  docker_image = try(each.value.docker_image, null)
-  enable_ssh = try(each.value.enable_ssh, try(var.env.defaults.enable_ssh, true))
-  environment = merge(try(each.value.environment, {}), try(var.additional_environmental_variables, {}))
-  health_check_http_endpoint = try(each.value.health_check_http_endpoint, try(var.env.defaults.health_check_http_endpoint, null))
-  health_check_invocation_timeout = try(each.value.health_check_invocation_timeout, try(var.env.defaults.health_check_invocation_timeout, 5))
-  health_check_timeout = try(each.value.health_check_timeout, try(var.env.defaults.health_check_timeout, 180))
-  health_check_type = try(each.value.health_check_type, try(var.env.defaults.health_check_type, "port"))
-  instances = try(each.value.instances, try(var.env.defaults.instances, 1))
-  labels = try(each.value.labels, {})
-  memory = try(each.value.memory, try(var.env.defaults.memory, 64))
-  name = format(var.env.name_pattern, each.key)
-  path = endswith(try(each.value.source, ""), ".zip") ? each.value.source : "/tmp/${var.env.project}-${each.key}-${terraform.workspace}.zip"
-  source_code_hash = endswith(try(each.value.source, ""), ".zip") ? filebase64sha256(each.value.source) : data.archive_file.this[each.key].output_base64sha256
-  space = var.cloudfoundry.space.id
-  stack = try(each.value.stack, try(var.env.defaults.stack, "cflinux4"))
-  stopped = try(each.value.stopped, try(var.env.defaults.stopped, false))
-  strategy = try(each.value.strategy, try(var.env.defaults.strategy, "none"))
-  timeout = try(each.value.timeout, try(var.env.defaults.timeout, 60))
 
-  dynamic "service_binding" {
-    for_each = { 
-      for svc_key, svc_value in try(var.env.services, {}) : svc_key => svc_value
-      if contains(svc_value.applications, each.key) && svc_value.service_type != "user-provided"
-    }
-    content {
-      service_instance = var.services.instance[service_binding.key].id
-      params_json = try(var.env.services[service_binding.key].params_json, null)
-      params = try(var.env.services[service_binding.key].params, {})
-    }
-  }
+  name       = format(var.env.name_pattern, each.key)
+  org_name   = var.cloudfoundry.organization.name
+  space_name = var.cloudfoundry.space.name
 
-  dynamic "service_binding" {
-    for_each = { 
-      for svc_key, svc_value in try(var.env.services, {}) : svc_key => svc_value
-      if contains(svc_value.applications, each.key) &&
-         svc_value.service_type == "user-provided"
-    }
-    content {
-      service_instance = var.services.user_provided[service_binding.key].id
-      params_json = try(var.env.services[service_binding.key].params_json, null)
-      params = try(var.env.services[service_binding.key].params, {})
-    }
-  }
+  buildpacks                      = try(each.value.buildpacks, null)
+  command                         = try(each.value.command, null)
+  disk_quota                      = "${try(each.value.disk_quota, try(var.env.defaults.disk_quota, 1024))}M"
+  enable_ssh                      = try(each.value.enable_ssh, try(var.env.defaults.enable_ssh, true))
+  environment                     = length(local.environment[each.key]) > 0 ? local.environment[each.key] : null
+  health_check_http_endpoint      = try(each.value.health_check_http_endpoint, try(var.env.defaults.health_check_http_endpoint, null))
+  health_check_invocation_timeout = try(each.value.health_check_type, try(var.env.defaults.health_check_type, "port")) == "process" ? null : try(each.value.health_check_invocation_timeout, try(var.env.defaults.health_check_invocation_timeout, 5))
+  health_check_type               = try(each.value.health_check_type, try(var.env.defaults.health_check_type, "port"))
+  instances                       = try(each.value.instances, try(var.env.defaults.instances, 1))
+  labels                          = length(try(each.value.labels, {})) > 0 ? each.value.labels : null
+  memory                          = "${try(each.value.memory, try(var.env.defaults.memory, 64))}M"
+  path                            = endswith(try(each.value.source, ""), ".zip") ? each.value.source : "/tmp/${var.env.project}-${each.key}-${terraform.workspace}.zip"
+  source_code_hash                = endswith(try(each.value.source, ""), ".zip") ? filebase64sha256(each.value.source) : data.archive_file.this[each.key].output_base64sha256
+  stack                           = try(each.value.stack, try(var.env.defaults.stack, "cflinuxfs4"))
+  stopped                         = try(each.value.stopped, try(var.env.defaults.stopped, false))
+  strategy                        = coalesce(try(each.value.strategy, null), try(var.env.defaults.strategy, null), "none")
 
-  ## Bind any external services, not deployed by the root code calling this module.
-  dynamic "service_binding" {
-    for_each = try(local.services_external, [])
-    content {
-      service_instance = data.cloudfoundry_service_instance.this[service_binding.value].id
-      params_json = try(var.env.services[service_binding.value].params_json, null)
-      params = try(var.env.services[service_binding.value].params, {})
-    }
+  ## The official provider's timeout is the health check timeout (the
+  ## community provider's health_check_timeout). The community provider's
+  ## start timeout has no equivalent.
+  timeout = try(each.value.health_check_timeout, try(var.env.defaults.health_check_timeout, 180))
+
+  ## The provider takes service instance names. Using the names from
+  ## var.services keeps the dependency on the service instances.
+  service_bindings = length(local.app_service_bindings[each.key]) > 0 ? [
+    for name in local.app_service_bindings[each.key] : { service_instance = name }
+  ] : null
+
+  lifecycle {
+    ## Any difference in service_bindings makes the provider destroy and
+    ## recreate the app (upstream issue #640), and an imported app has no
+    ## binding params in state, so the first plan would recreate it. Bindings
+    ## apply when an app is created; bind or unbind an existing app with
+    ## `cf bind-service` / `cf unbind-service` and restage it.
+    ignore_changes = [service_bindings]
   }
 
   depends_on = [

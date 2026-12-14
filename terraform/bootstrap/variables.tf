@@ -10,6 +10,18 @@ variable "cloudgov_production_space" {
   sensitive   = true
 }
 
+variable "cloudgov_password" {
+  description = "The password for the cloud.gov account."
+  type        = string
+  sensitive   = true
+}
+
+variable "cloudgov_username" {
+  description = "The username for the cloudfoundry account."
+  type        = string
+  sensitive   = true
+}
+
 variable "github_organization" {
   description = "The organization to use with GitHub."
   type = string
