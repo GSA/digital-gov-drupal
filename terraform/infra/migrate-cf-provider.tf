@@ -49,6 +49,29 @@ locals {
     for key, value in local.migrate_apps : key => value
     if !try(value.public_route, false) && try(value.port, -1) != -1
   }
+
+  ## The same keys as module.applications' app_service_bindings, with the
+  ## service instance name to look up.
+  migrate_app_bindings = merge(flatten([
+    for app_key, app in local.migrate_apps : concat(
+      [
+        for svc_key, svc in try(local.env.services, {}) : {
+          "${app_key}/${svc_key}" = {
+            app              = app_key
+            service_instance = format(local.env.name_pattern, svc_key)
+          }
+        } if contains(try(svc.applications, []), app_key)
+      ],
+      [
+        for name in compact(try(app.services_external, [])) : {
+          "${app_key}/${name}" = {
+            app              = app_key
+            service_instance = name
+          }
+        }
+      ]
+    )
+  ])...)
 }
 
 data "cloudfoundry_app" "migrate" {
@@ -72,6 +95,20 @@ data "cloudfoundry_service_credential_binding_details" "migrate" {
   type             = "key"
   name             = format("%s-%s-%s", format(local.env.name_pattern, each.key), each.key, "svckey")
   service_instance = data.cloudfoundry_service_instance.migrate[each.key].id
+}
+
+data "cloudfoundry_service_instance" "migrate_bound" {
+  for_each = local.migrate_app_bindings
+
+  name  = each.value.service_instance
+  space = data.cloudfoundry_space.this.id
+}
+
+data "cloudfoundry_service_credential_bindings" "migrate_app" {
+  for_each = local.migrate_app_bindings
+
+  app              = data.cloudfoundry_app.migrate[each.value.app].id
+  service_instance = data.cloudfoundry_service_instance.migrate_bound[each.key].id
 }
 
 data "cloudfoundry_route" "migrate_external" {
@@ -124,4 +161,13 @@ import {
   for_each = local.migrate_user_provided_services
   to       = module.secrets.cloudfoundry_service_instance.user_provided[each.key]
   id       = data.cloudfoundry_service_instance.migrate[each.key].id
+}
+
+## The list carries the (sensitive) credentials, which marks the binding GUID
+## sensitive too; an import ID can't be. one() fails the plan if a binding is
+## missing, rather than quietly creating it.
+import {
+  for_each = local.migrate_app_bindings
+  to       = module.applications.cloudfoundry_service_credential_binding.app[each.key]
+  id       = nonsensitive(one(data.cloudfoundry_service_credential_bindings.migrate_app[each.key].credential_bindings).id)
 }

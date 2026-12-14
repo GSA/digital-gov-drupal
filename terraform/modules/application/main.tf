@@ -32,19 +32,35 @@ locals {
     key => merge(try(value.environment, {}), try(var.additional_environmental_variables, {}))
   }
 
-  ## Names of the service instances to bind to each application: services
-  ## from the calling configuration that list the app in their
-  ## `applications`, plus the app's own services_external.
-  app_service_bindings = {
-    for app_key, app in try(var.env.apps, {}) : app_key => distinct(concat(
+  ## Service instances to bind to each application, keyed
+  ## "<app key>/<service key>" for services from the calling configuration that
+  ## list the app in their `applications`, and "<app key>/<instance name>" for
+  ## the app's own services_external.
+  app_service_bindings = merge(flatten([
+    for app_key, app in try(var.env.apps, {}) : concat(
       [
-        for svc_key, svc in try(var.env.services, {}) :
-        svc.service_type == "user-provided" ? var.services.user_provided[svc_key].name : var.services.instance[svc_key].name
-        if contains(try(svc.applications, []), app_key)
+        for svc_key, svc in try(var.env.services, {}) : {
+          "${app_key}/${svc_key}" = {
+            app              = app_key
+            service_instance = svc.service_type == "user-provided" ? var.services.user_provided[svc_key].id : var.services.instance[svc_key].id
+          }
+        } if contains(try(svc.applications, []), app_key)
       ],
-      compact(try(app.services_external, []))
-    ))
-  }
+      [
+        for name in compact(try(app.services_external, [])) : {
+          "${app_key}/${name}" = {
+            app              = app_key
+            service_instance = data.cloudfoundry_service_instance.external[name].id
+          }
+        }
+      ]
+    )
+  ])...)
+
+  ## Service instances named in services_external, looked up once each.
+  services_external = toset(flatten([
+    for app in try(var.env.apps, {}) : compact(try(app.services_external, []))
+  ]))
 }
 
 resource "local_sensitive_file" "this" {
@@ -118,22 +134,41 @@ resource "cloudfoundry_app" "app" {
   ## start timeout has no equivalent.
   timeout = try(each.value.health_check_timeout, try(var.env.defaults.health_check_timeout, 180))
 
-  ## The provider takes service instance names. Using the names from
-  ## var.services keeps the dependency on the service instances.
-  service_bindings = length(local.app_service_bindings[each.key]) > 0 ? [
-    for name in local.app_service_bindings[each.key] : { service_instance = name }
-  ] : null
-
-  lifecycle {
-    ## Any difference in service_bindings makes the provider destroy and
-    ## recreate the app (upstream issue #640), and an imported app has no
-    ## binding params in state, so the first plan would recreate it. Bindings
-    ## apply when an app is created; bind or unbind an existing app with
-    ## `cf bind-service` / `cf unbind-service` and restage it.
-    ignore_changes = [service_bindings]
-  }
+  ## service_bindings is left out on purpose: bindings are the
+  ## cloudfoundry_service_credential_binding.app resources below. Setting it
+  ## here makes any binding difference destroy and recreate the app (upstream
+  ## issue #640), and ignore_changes can't stop that: the provider's default
+  ## for the nested `params` rebuilds the planned bindings from configuration.
+  ## Left unset, the provider keeps whatever bindings the app has.
 
   depends_on = [
     data.archive_file.this,
   ]
+}
+
+## Looks up services_external by name in this space. These are deployed
+## outside this configuration (e.g. the bootstrap Terraform backend).
+data "cloudfoundry_service_instance" "external" {
+  for_each = local.services_external
+
+  name  = each.value
+  space = var.cloudfoundry.space.id
+}
+
+## Binds each application to its service instances.
+resource "cloudfoundry_service_credential_binding" "app" {
+  for_each = local.app_service_bindings
+
+  type             = "app"
+  app              = cloudfoundry_app.app[each.value.app].id
+  service_instance = each.value.service_instance
+
+  lifecycle {
+    ## Both attributes force a new binding when they change, and the app's id
+    ## reads as unknown whenever the app is updated, so without this every app
+    ## deploy would unbind and rebind its services. A binding is created once;
+    ## add or remove one by changing the services or services_external
+    ## configuration. An app only sees a new binding after a restage.
+    ignore_changes = [app, service_instance]
+  }
 }

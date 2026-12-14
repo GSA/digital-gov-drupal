@@ -37,19 +37,23 @@ This module deploys Cloud Foundry applications with the official `cloudfoundry/c
 
 - **Service Bindings**:
 
-  An application is bound to every service in `var.env.services` that lists it in `applications`, plus the service instances named in its own `services_external`. The provider takes service instance names:
+  An application is bound to every service in `var.env.services` that lists it in `applications`, plus the service instances named in its own `services_external` (looked up by name in the space). Each binding is a separate resource, keyed `<app>/<service key>` or `<app>/<instance name>`:
 
   ```tf
-  service_bindings = length(local.app_service_bindings[each.key]) > 0 ? [
-    for name in local.app_service_bindings[each.key] : { service_instance = name }
-  ] : null
+  resource "cloudfoundry_service_credential_binding" "app" {
+    for_each = local.app_service_bindings
 
-  lifecycle {
-    ignore_changes = [service_bindings]
+    type             = "app"
+    app              = cloudfoundry_app.app[each.value.app].id
+    service_instance = each.value.service_instance
+
+    lifecycle {
+      ignore_changes = [app, service_instance]
+    }
   }
   ```
 
-  The provider destroys and recreates an app when its bindings change, so bindings only apply when an app is created. To change them on an existing app, use `cf bind-service` or `cf unbind-service`, then restage it.
+  The app resource doesn't set `service_bindings`: the provider destroys and recreates an app when that attribute changes. Adding a service (or an app to a service's `applications`) creates a binding, and removing one deletes it. An app only sees a binding change after a restage (`cf restage`), which the next app deploy does.
 
 - **Route Management**:
 
@@ -78,5 +82,5 @@ When encountering issues, ensure that the variables (e.g., `var.env`, `var.servi
 Common issues include:
 
 - **Service Instance Not Found:** Verify that every service named in `services_external` exists in the space.
-- **Incorrect Resource Binding:** Remember that binding changes don't apply to existing apps (see above).
+- **Binding Not Visible to the App:** A new or removed binding only reaches `VCAP_SERVICES` after the app restages (see above).
 - **App Recreated:** If a plan shows `cloudfoundry_app` being replaced, the deploy workflow's plan guard stops the run. Look for the attribute marked `# forces replacement` in the plan output.

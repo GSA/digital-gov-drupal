@@ -32,7 +32,9 @@
 | [cloudfoundry_org.this](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/org) | data source |
 | [cloudfoundry_service_credential_binding_details.migrate](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/service_credential_binding_details) | data source |
 | [cloudfoundry_service_credential_binding_details.pipeline](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/service_credential_binding_details) | data source |
+| [cloudfoundry_service_credential_bindings.migrate_app](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/service_credential_bindings) | data source |
 | [cloudfoundry_service_instance.migrate](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/service_instance) | data source |
+| [cloudfoundry_service_instance.migrate_bound](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/service_instance) | data source |
 | [cloudfoundry_service_instance.pipeline](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/service_instance) | data source |
 | [cloudfoundry_space.this](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/space) | data source |
 

@@ -28,8 +28,10 @@ No modules.
 | [cloudfoundry_app.app](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/resources/app) | resource |
 | [cloudfoundry_route.app_external](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/resources/route) | resource |
 | [cloudfoundry_route.app_internal](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/resources/route) | resource |
+| [cloudfoundry_service_credential_binding.app](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/resources/service_credential_binding) | resource |
 | [local_sensitive_file.this](https://registry.terraform.io/providers/hashicorp/local/latest/docs/resources/sensitive_file) | resource |
 | [archive_file.this](https://registry.terraform.io/providers/hashicorp/archive/latest/docs/data-sources/file) | data source |
+| [cloudfoundry_service_instance.external](https://registry.terraform.io/providers/cloudfoundry/cloudfoundry/latest/docs/data-sources/service_instance) | data source |
 
 ## Inputs
 
