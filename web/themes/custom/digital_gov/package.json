@@ -71,7 +71,7 @@
     "glob-parent": "6.0.2",
     "eslint": {
       "file-entry-cache": "8.x",
-      "cross-spawn": "7.0.6"
+      "cross-spawn": "7.1.1"
     }
   },
   "allowScripts": {

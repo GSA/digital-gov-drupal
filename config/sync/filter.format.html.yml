@@ -14,6 +14,12 @@ name: HTML
 format: html
 weight: 0
 filters:
+  dg_fields_link_noopener:
+    id: dg_fields_link_noopener
+    provider: dg_fields
+    status: true
+    weight: -35
+    settings: {  }
   ec_uswds_summary_box_labelledby:
     id: ec_uswds_summary_box_labelledby
     provider: ec_uswds

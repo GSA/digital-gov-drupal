@@ -50,10 +50,15 @@ data "cloudfoundry_service" "this" {
   space         = try(data.cloudfoundry_space.this.id, null)
 }
 
-data "cloudfoundry_asg" "trusted_local_networks_egress" {
-    name = "trusted_local_networks_egress"
-}
-
-data "cloudfoundry_asg" "public_networks_egress" {
-    name = "public_networks_egress"
-}
+# The "cloudfoundry_asg" provider does not work with V3 CAPI.
+# - We will need to migrate from the "cloudfoundry_community" provider
+#   to the "cloudfoundry" provider.
+# - We don't seem to actually use these anyway.
+#
+# data "cloudfoundry_asg" "trusted_local_networks_egress" {
+#     name = "trusted_local_networks_egress"
+# }
+#
+# data "cloudfoundry_asg" "public_networks_egress" {
+#     name = "public_networks_egress"
+# }
