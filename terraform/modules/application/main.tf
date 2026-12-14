@@ -118,7 +118,9 @@ resource "cloudfoundry_app" "app" {
   enable_ssh                      = try(each.value.enable_ssh, try(var.env.defaults.enable_ssh, true))
   environment                     = length(local.environment[each.key]) > 0 ? local.environment[each.key] : null
   health_check_http_endpoint      = try(each.value.health_check_http_endpoint, try(var.env.defaults.health_check_http_endpoint, null))
-  health_check_invocation_timeout = try(each.value.health_check_type, try(var.env.defaults.health_check_type, "port")) == "process" ? null : try(each.value.health_check_invocation_timeout, try(var.env.defaults.health_check_invocation_timeout, 5))
+  ## Always set: Cloud Foundry keeps a value even for process health checks,
+  ## and the provider rejects an apply that leaves it different from config.
+  health_check_invocation_timeout = try(each.value.health_check_invocation_timeout, try(var.env.defaults.health_check_invocation_timeout, 5))
   health_check_type               = try(each.value.health_check_type, try(var.env.defaults.health_check_type, "port"))
   instances                       = try(each.value.instances, try(var.env.defaults.instances, 1))
   labels                          = length(try(each.value.labels, {})) > 0 ? each.value.labels : null
