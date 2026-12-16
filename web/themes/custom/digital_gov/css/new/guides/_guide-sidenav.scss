@@ -28,29 +28,83 @@
   }
 }
 
+// Collapsible on small screens. The summary shows the current page. On
+// desktop the summary is hidden and the list is always visible.
+.dg-guide__sidenav-details {
+  > summary {
+    align-items: center;
+    background-color: color("gray-cool-5");
+    cursor: pointer;
+    display: flex;
+    font-size: size("body", "sm");
+    gap: units(1);
+    list-style: none;
+    padding: units(1.5) units(2);
+
+    // Hide the native disclosure triangle in every browser.
+    &::marker {
+      content: "";
+      display: none;
+    }
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 0.25rem solid color("blue-warm-60v");
+      outline-offset: 0.25rem;
+    }
+  }
+
+  .dg-guide__sidenav-summary-text {
+    display: flex;
+    flex: 1 1 auto;
+    gap: units(1);
+    min-width: 0;
+  }
+
+  // Right-pointing when closed, down when open. Sits where the native
+  // disclosure marker would be.
+  .dg-guide__sidenav-caret {
+    fill: currentColor;
+    flex-shrink: 0;
+    height: units(3);
+    transition: transform 0.15s ease;
+    width: units(3);
+  }
+
+  &[open] .dg-guide__sidenav-caret {
+    transform: rotate(90deg);
+  }
+
+  @include at-media-max("desktop") {
+    .usa-sidenav {
+      padding: units(1) 0;
+    }
+  }
+
+  @include at-media("desktop") {
+    > summary {
+      display: none;
+    }
+  }
+}
+
+.dg-guide__sidenav-summary-label {
+  flex-shrink: 0;
+  font-weight: font-weight("bold");
+}
+
+.dg-guide__sidenav-summary-current {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dg-guide__main {
   min-width: 0;
-}
-
-// The back arrow sits in extra left padding so its label lines up with the
-// top-level items below. The gap between the arrow and the label is tighter
-// than a standard icon gap.
-$guide-sidenav-back-offset: 1rem + units(0.5);
-
-.dg-guide__sidenav .usa-sidenav:has(.dg-guide__sidenav-back) {
-  > .usa-sidenav__item > a:not(.dg-guide__sidenav-back) {
-    padding-left: units(2) + $guide-sidenav-back-offset;
-  }
-
-  .usa-sidenav__sublist > .usa-sidenav__item > a {
-    padding-left: units(4) + $guide-sidenav-back-offset;
-  }
-}
-
-.dg-guide__sidenav .usa-sidenav a.dg-guide__sidenav-back {
-  align-items: center;
-  column-gap: units(0.5);
-  display: flex;
 }
 
 // Inactive links stay the standard link blue. The current page is black.

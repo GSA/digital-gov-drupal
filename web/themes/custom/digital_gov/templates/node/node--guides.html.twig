@@ -64,6 +64,7 @@
 
 #}
 <main role="main" id="main-content">
+  {{ attach_library('digital_gov/guide-sidenav') }}
   <article class="dg-guide">
     {% if (guide_overview_node) %}
     {{ include('@digital_gov/partials/guides/guide-header.html.twig', {
