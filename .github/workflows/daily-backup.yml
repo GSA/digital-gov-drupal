@@ -18,6 +18,9 @@ on:
         required: true
   schedule:
     - cron: "0 6 * * *"
+  ## Manual runs back up prod like the schedule does; github.ref_protected
+  ## keeps them to protected branches.
+  workflow_dispatch:
 
 jobs:
   startBastion:
@@ -135,9 +138,11 @@ jobs:
   backup-files:
     name: Backup Files
     runs-on: ubuntu-latest
-    continue-on-error: true
     if: github.ref_protected == true
     strategy:
+      ## A failed file backup fails the run, so it doesn't pass unnoticed; one
+      ## bucket failing still lets the other finish.
+      fail-fast: false
       matrix:
         files_backup_type: [storage, static]
     steps:
