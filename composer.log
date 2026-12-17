@@ -187,3 +187,4 @@ cb3a2fa767aea9bc1f79252945fbd536|arpage|feature/DIGITAL-915-d11-log-stdout-3|Mon
 caa7e0e1c1a19e10c79566f685d24086|Amy Farrell|feature/DIGITAL-930-weekly-O&M-11-23-26|Fri Dec  4 04:27:55 PM PST 2026|./composer.sh update --lock
 10edc54c617fee9cea3695f92870e881|Amy Farrell|feature/DIGITAL-907-composer-updates|Wed Dec  9 03:43:53 PM PST 2026|./scripts/audit/deps-update --composer-only
 28c70c260c4111768af6b8d7c78c15bb|arpage|feature/DIGITAL-949-psr7-bridge-cve|Wed Dec 16 16:11:12 UTC 2026|./composer.sh update symfony/psr-http-message-bridge --with-dependencies --no-interaction
+e5a77b70526b5987eddc5ff761030448|arpage|test/cve-2026-154269|Wed Dec 16 19:30:59 UTC 2026|./composer.sh require drupal/core-recommended:11.4.15 drupal/core-composer-scaffold:11.4.15 drupal/core-project-message:11.4.15 --update-with-dependencies --no-interaction
