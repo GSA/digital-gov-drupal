@@ -15,51 +15,53 @@ This runbook is for the service module which is designed to manage and create se
 #### 2. Detailed Technical Writeup
 
 ##### Resource Definitions in **main.tf**
-- **Service Instances**: Defined using `cloudfoundry_service_instance`. Key parameters include `name`, `json_params`, `replace_on_params_change`, `replace_on_service_plan_change`, `space`, and `service_plan`. A service instance is created for each service under the `env.services` that is neither a "user-provided" service nor skipped if the `skip_service_instances` boolean variable is true.
-  
+The module uses the official `cloudfoundry/cloudfoundry` provider (CF API v3).
+
+- **Managed Service Instances**: `cloudfoundry_service_instance.managed`, with `type = "managed"`. One is created for each service in `env.services` that isn't "user-provided", unless `skip_service_instances` is true. The plan is chosen by name with `service_offering_name` (the service type) and `service_plan_name`. `json_params` becomes the broker `parameters`, which only apply when the instance is created; change an existing instance with `cf update-service -c`.
+
   ```terraform
-  resource "cloudfoundry_service_instance" "this" {
-    for_each = {
-      for key, value in try(var.env.services, {}) : key => value
-      if !var.skip_service_instances &&
-         value.service_type != "user-provided"
-    }
+  resource "cloudfoundry_service_instance" "managed" {
+    for_each              = local.managed
+    type                  = "managed"
+    service_offering_name = each.value.service_type
+    service_plan_name     = each.value.service_plan
     ...
   }
   ```
 
-- **Service Keys**: Defined using `cloudfoundry_service_key`. Service keys are only created for services that are not "user-provided" and where the `value.service_key` attribute is set to true. 
+- **Service Keys**: `cloudfoundry_service_credential_binding.key`, with `type = "key"`, for managed services whose `service_key` is true. The binding resource doesn't expose credentials, so the `cloudfoundry_service_credential_binding_details` data source reads them.
 
   ```terraform
-  resource "cloudfoundry_service_key" "this" {
-    for_each = {
-      for key, value in try(var.env.services, {}) : key => value
-      if !var.skip_service_instances &&
-         value.service_type != "user-provided" &&
-         try(value.service_key, false)
-    }
+  resource "cloudfoundry_service_credential_binding" "key" {
+    for_each         = local.service_keys
+    type             = "key"
+    service_instance = cloudfoundry_service_instance.managed[each.key].id
     ...
   }
   ```
 
-- **User-Provided Services**: Defined using `cloudfoundry_user_provided_service`. These are created based on the `local.credentials` local variable construction. This local variable handler collects service configuration data and merges credentials from `var.secrets`.
+- **User-Provided Services**: `cloudfoundry_service_instance.user_provided`, with `type = "user-provided"`. These are created from `local.credentials`, which collects each service's configuration and merges in values from `var.secrets`. The credentials are sent as a JSON string.
 
   ```terraform
-  resource "cloudfoundry_user_provided_service" "this" {
-    for_each = local.credentials
+  resource "cloudfoundry_service_instance" "user_provided" {
+    for_each    = local.credentials
+    type        = "user-provided"
+    credentials = jsonencode(try(each.value.credentials, {}))
     ...
   }
   ```
+
+- **migrate-cf-provider.tf**: Temporary. Forgets the community provider's resources during the provider migration (DIGITAL-946).
 
 ##### Variables in **variables.tf**
 The Terraform variables include detailed settings that govern the deployment of services in Cloud Foundry:
-- `cloudfoundry`: An object that holds essential information on cloud domain settings, applications, and services.
+- `cloudfoundry`: The org, space and domains (`id` and `name`) looked up by the calling configuration.
 - `env`: An object representing the environment, with settings like the `api_url`, `name_pattern`, `organization`, `services`, and more. `services` is a map holding various details for creating service instances.
 - `skip_service_instances`: A boolean that controls whether to skip the creation of service instances for resources marked as non-user-provided.
 - `secrets`: A variable to store sensitive data, which is marked as sensitive to prevent leaks.
 
 ##### Output in **output.tf**
-- `results`: An output structure that will display results for service instances, user-provided services, and service keys. These outputs compile resources created in the Cloud Foundry environment into readable outcomes.
+- `results`: The managed service instances (`instance`), user-provided services (`user_provided`) and service keys (`service_key`). Each service key's `credentials` is a map of strings; values that aren't plain strings, numbers or booleans are JSON-encoded.
 
 ##### Providers in **providers.tf**
 - Cloud Foundry provider is defined with specific required provider versions for ensuring compatibility and functionality.
