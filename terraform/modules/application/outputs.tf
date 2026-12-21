@@ -1,9 +1,9 @@
 output "apps" {
-  description = "A `map` of [cloudfoundry_app](https://registry.terraform.io/providers/cloudfoundry-community/cloudfoundry/latest/docs/resources/app) resource outputs. The key is the app name."
+  description = "A `map` of [cloudfoundry_app](https://search.opentofu.org/provider/cloudfoundry/cloudfoundry/latest/docs/resources/app) resource outputs. The key is the app name."
   value = merge(
     flatten([
       for key, value in try(var.env.apps, {}) : {
-        "${key}" = try(cloudfoundry_app.this[key], null)
+        "${key}" = try(cloudfoundry_app.app[key], null)
       }
     ])
   ...)
@@ -15,7 +15,7 @@ output "external_endpoints" {
   value = merge(
     flatten([
       for key, value in try(var.env.apps, {}) : {
-        "${key}" = try(cloudfoundry_route.external[key].endpoint, null)
+        "${key}" = try(cloudfoundry_route.app_external[key].url, null)
       } if value.public_route 
   ])
   ...)
@@ -27,7 +27,7 @@ output "internal_endpoints" {
   value = merge(
     flatten([
       for key, value in try(var.env.apps, {}) : {
-        "${key}" = try(cloudfoundry_route.internal[key].endpoint, null)
+        "${key}" = try(cloudfoundry_route.app_internal[key].url, null)
       } if !value.public_route 
   ])
   ...)
