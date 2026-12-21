@@ -5,71 +5,13 @@ variable "additional_environmental_variables" {
 }
 
 variable "cloudfoundry" {
-  description = "Cloudfoundry settings."
+  description = "Cloud Foundry lookups from the calling configuration (cloudfoundry/cloudfoundry data sources)."
   type = object(
     {
-      domain_external = object(
-        {
-          domain = string
-          id = string
-          internal = bool
-          name = string
-          org = string
-          sub_domain = string
-        }
-      )
-      domain_internal = object(
-        {
-          domain = string
-          id = string
-          internal = bool
-          name = string
-          org = string
-          sub_domain = string
-        }
-      )
-      external_applications = optional(
-        map(
-          object(
-            {
-              name       = string
-              environement = string
-              port       = optional(number, 61443)
-            }
-          )
-        ),{}
-      )
-      organization = object(
-        {
-          annotations = map(string)
-          id = string
-          labels = map(string)
-          name = string
-        }
-      )
-      services = map(
-        object(
-          {
-            id = string
-            name = string
-            service_broker_guid = string
-            service_broker_name = string
-            service_plans = map(string)
-            space = string
-          }
-        )
-      )
-      space = object(
-        {
-          annotations = map(string)
-          id = string
-          labels = map(string)
-          name = string
-          org = string
-          org_name = string
-          quota = string
-        }
-      )
+      domain_external = object({ id = string, name = string })
+      domain_internal = object({ id = string, name = string })
+      organization    = object({ id = string, name = string })
+      space           = object({ id = string, name = string })
     }
   )
 }
@@ -99,6 +41,7 @@ variable "env" {
           space        = optional(string ,null)
           source       = optional(string, null)
           stopped       = optional(bool, false)
+          strategy     = optional(string, null)
           templates    = optional(list(map(string)), [])
         })
       ), {}
@@ -188,50 +131,29 @@ variable "secrets" {
 }
 
 variable "services" {
-  description = "Services generated from the service module."
+  description = "Results of the service module: service instances (managed and user-provided) and service keys."
   type = object(
     {
       instance = map(
         object(
           {
-            annotations = optional(string, null)
-            id = optional(string, null)
-            json_params = optional(string, null)
-            labels = optional(map(string), {})
-            name = optional(string, null)
-            recursive_delete = optional(bool, null)
-            replace_on_params_change = optional(bool, false)
-            replace_on_service_plan_change = optional(bool, false)
-            service_plan = optional(string, null)
-            space = optional(string, null)
-            tags = optional(list(string), null)
+            id   = string
+            name = string
           }
         )
       )
       user_provided = map(
         object(
           {
-            annotations = optional(string, null)
-            id = optional(string, null)
-            json_params = optional(string, null)
-            labels = optional(map(string), {})
-            name = optional(string, null)
-            recursive_delete = optional(bool, null)
-            replace_on_params_change = optional(bool, false)
-            replace_on_service_plan_change = optional(bool, false)
-            service_plan = optional(string, null)
-            space = optional(string, null)
-            tags = optional(list(string), null)
+            id   = string
+            name = string
           }
         )
       )
       service_key = map(
         object(
           {
-            name = optional(string, null)
-            service_instance = optional(string, null)
-            params = optional(map(string), null)
-            params_json = optional(string, null)
+            name        = optional(string, null)
             credentials = optional(map(string), {})
           }
         )
