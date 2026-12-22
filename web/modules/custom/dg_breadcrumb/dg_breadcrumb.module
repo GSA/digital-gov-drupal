@@ -74,7 +74,65 @@ function dg_breadcrumb_system_breadcrumb_alter(Breadcrumb &$breadcrumb, RouteMat
       }
       break;
 
+    case 'guides':
+      // Guide pages can sit under a top-level guide page in the side nav even
+      // when their URL does not include it, so insert that level if missing.
+      $parent = dg_breadcrumb_get_guide_parent($current_node);
+      if (!$parent) {
+        return;
+      }
+      $links = $breadcrumb->getLinks();
+      $parent_url = $parent->toUrl()->toString();
+      foreach ($links as $link) {
+        if ($link->getUrl()->toString() === $parent_url) {
+          // Already in the path-based trail.
+          return;
+        }
+      }
+      $label = $parent->get('field_guide_nav_title')->getString() ?: $parent->label();
+      // The current page is the last crumb, so insert just before it.
+      array_splice($links, max(count($links) - 1, 0), 0, [$parent->toLink($label)]);
+      $new_breadcrumb = new Breadcrumb();
+      $new_breadcrumb->setLinks($links);
+      // Rebuild the crumb when the guide nav or the parent page changes.
+      $new_breadcrumb->addCacheableDependency($parent);
+      if ($guide_nav = $current_node->get('field_guide_nav_ref')->entity) {
+        $new_breadcrumb->addCacheableDependency($guide_nav);
+      }
+      $breadcrumb = $new_breadcrumb;
+      break;
+
   }
+}
+
+/**
+ * Returns the top-level guide page that holds the given page in the side nav.
+ *
+ * Returns NULL when the page is not a subnav item of another guide page.
+ */
+function dg_breadcrumb_get_guide_parent(Node $guide_page): ?Node {
+  if (!$guide_page->hasField('field_guide_nav_ref')) {
+    return NULL;
+  }
+  $guide_nav = $guide_page->get('field_guide_nav_ref')->entity;
+  if (!$guide_nav || !$guide_nav->hasField('field_guide_navigation')) {
+    return NULL;
+  }
+  foreach ($guide_nav->get('field_guide_navigation')->referencedEntities() as $para) {
+    if (!$para->hasField('field_guide_link') || !$para->hasField('field_guide_subnav')) {
+      continue;
+    }
+    $parent = $para->get('field_guide_link')->entity;
+    if (!$parent instanceof Node || !$parent->isPublished() || $parent->id() === $guide_page->id()) {
+      continue;
+    }
+    foreach ($para->get('field_guide_subnav')->referencedEntities() as $sub) {
+      if ($sub->id() === $guide_page->id()) {
+        return $parent;
+      }
+    }
+  }
+  return NULL;
 }
 
 /**
