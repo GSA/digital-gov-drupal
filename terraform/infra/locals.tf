@@ -139,6 +139,11 @@ locals {
         ## The source file should be a directory or a zip file.
         source = "${path.cwd}/${var.terraform_working_dir}/applications/nginx-waf"
 
+        ## Replace instances one at a time so a WAF update doesn't drop
+        ## traffic. Needs 1G of org memory quota free for the extra instance
+        ## while it runs.
+        strategy = "rolling"
+
         ## Templates take templated files and fill them in with sensitive data.
         ## The proxy-to-static.conf has the S3 bucket written to it during
         ## the 'terraform apply' command, before it the files are zipped up and

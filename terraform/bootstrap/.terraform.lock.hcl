@@ -1,10 +1,36 @@
 # This file is maintained automatically by "tofu init".
 # Manual edits may be lost in future updates.
 
+provider "registry.opentofu.org/cloudfoundry/cloudfoundry" {
+  version     = "1.19.0"
+  constraints = "~> 1.19"
+  hashes = [
+    "h1:FJkrI0Yvo1v+RoxDBzPd49ghXYsIbR78xYV16Z5UgRs=",
+    "h1:G+/7P9LasmAG0fGXfJDf4NnLVDsuGEwi3UH1ItfcQSQ=",
+    "h1:hTf2aytPRWfJTbfMfq9thqOTIs4BKL0+VQa67khbD3Y=",
+    "h1:nWvVP6g9WgYyOp5PntOWPrlXvteBJNknsNr5q63LJlc=",
+    "zh:0efd9d8d011635b841b5545928e595ea3837fe7d1be96a8f69f9b257a799e363",
+    "zh:1524170596d051145c307c4420eb3ce6365a7afea90e03477ff528e4e276bdd5",
+    "zh:1794a400e471114c32bbef1dfd58dc333c09fea5e9ea8fcbb252c7031802236b",
+    "zh:19831df33ded06a5a7125f466945ac43905cd16f3942d689d6457982123cdb56",
+    "zh:1f9150e560eabd71dcc5e09158c6ab8904f3d0ea4e8d36272b3013e7f015e055",
+    "zh:6cfa85937d580a8fa40e22cd7b50b446bbc7bf63bec67db0feaa779fe721e6fc",
+    "zh:890df766e9b839623b1f0437355032a3c006226a6c200cd911e15ee1a9014e9f",
+    "zh:9318f01e3c589b117103763ab9f5ab3c1c184ef359b44a11bb4a61014145f2de",
+    "zh:c7318c8bf91c69c3efccbba7f087a21c7193a676349d091ae8daf999ddb8ae39",
+    "zh:d6f4e0cdd004087c71262b9396e23a142b4179d1a584d5dced9b49aa694fa341",
+    "zh:e230aaed23adeaaa81862416498f1c36dcc7f94ba4a3cceb8331d5c961b1d94c",
+    "zh:e669fcb104738b1ff8eeca604f08d91e02d9e2fa69020367b7d83b78a567357d",
+    "zh:ecc6cd8e0431d14a7110ccb67570109e21a1d4de471e831c2db2e54c1b64268a",
+    "zh:efe0d01423a177cec7a8b7014b164ff459822ed3c13fd91b45dce03886c5ef86",
+  ]
+}
+
 provider "registry.opentofu.org/cloudfoundry-community/cloudfoundry" {
   version     = "0.53.1"
   constraints = "~> 0.5"
   hashes = [
+    "h1:QS3WQiqMU464Oy9bC/NpszgRLXDG+4fmzcfEbzq9NpI=",
     "h1:o6nGtINonmkgsX810QianzlX+y+aJ7WzYRwAvhQu5qE=",
     "zh:017a55cdbd444ccf8fe45a3c7cdbc08ddf4f0f13550fcd457c31df9b2cfdb767",
     "zh:100e9bd10868547193134082427abebad9db6359f6139a882192232e8e6911e3",
@@ -27,6 +53,7 @@ provider "registry.opentofu.org/cloudfoundry-community/cloudfoundry" {
 provider "registry.opentofu.org/hashicorp/archive" {
   version = "2.6.0"
   hashes = [
+    "h1:RRNHYDNV/7qfn7a7j1fkll/Y5xU+0eEY8MdaPKI5h2E=",
     "h1:s1OObC0b95ceQkrAMqL4q6wMYDBWYt8swZbLup+UJXI=",
     "zh:046b3ba4223002d1cd1c917e8c21b58a636fcd751073745e3db99beebe254dd8",
     "zh:1c1ed2ea0927b491689c3c7d178880cd9902f2a5339da8f46c56279920329a27",
@@ -44,6 +71,7 @@ provider "registry.opentofu.org/hashicorp/archive" {
 provider "registry.opentofu.org/hashicorp/github" {
   version = "6.3.1"
   hashes = [
+    "h1:XRnWhNrnQnf7hInRX9OEGx7avSgIbOA72bqXe+wgma0=",
     "h1:vKWgfpIrSNic7pYVi4LKIDQ2MgUpHq7uSj8nA8xfrw0=",
     "zh:25ae1cb97ec528e6b7e9330489f4a33acc0fa80b909c113a8445656bc524c5b9",
     "zh:3e1f6300dc10e52a54f13352770ed79f25ff4ba9ac49b776c52a655a3488a20b",
@@ -66,6 +94,7 @@ provider "registry.opentofu.org/hashicorp/github" {
 provider "registry.opentofu.org/hashicorp/local" {
   version = "2.5.2"
   hashes = [
+    "h1:4oaBgrybXiGWH2hFvmCn9yQhgdAxKB0S+EYSLHwTYEQ=",
     "h1:MBgBjJljfDl1i2JPcIoH4hW+2XLJ+D1l12iH/xd3uTo=",
     "zh:25b95b76ceaa62b5c95f6de2fa6e6242edbf51e7fc6c057b7f7101aa4081f64f",
     "zh:3c974fdf6b42ca6f93309cf50951f345bfc5726ec6013b8832bcd3be0eb3429e",
@@ -84,6 +113,7 @@ provider "registry.opentofu.org/hashicorp/random" {
   version = "3.6.3"
   hashes = [
     "h1:32/UZofQoXk8zPj9vpIDiSEmERA3Mx2VPvk1lHTTHvw=",
+    "h1:GRAEnu2AKg83f9m3rmp56kJQbPoezeEHdGR98FRbjcc=",
     "zh:1bfd2e54b4eee8c761a40b6d99d45880b3a71abc18a9a7a5319204da9c8363b2",
     "zh:21a15ac74adb8ba499aab989a4248321b51946e5431219b56fc827e565776714",
     "zh:221acfac3f7a5bcd6cb49f79a1fca99da7679bde01017334bad1f951a12d85ba",
@@ -101,6 +131,7 @@ provider "registry.opentofu.org/hashicorp/time" {
   version = "0.12.1"
   hashes = [
     "h1:D4eN1hzoSjOkkBg1dD13M5bzppQWosH/tkqYkeKjQks=",
+    "h1:bTLRmLDjsD885aaMZAwGF963vfMe6/ULtIiVT8xeGCo=",
     "zh:50a9b67d5f5f42adbdb7712f67858aa64b5670070f6710751239b535fb48a4df",
     "zh:5a846fae035e363aed75b966d64a56f3489a38083e8407aaa656730437f53ed7",
     "zh:6767f1fc8a679b48eaa4cd114da0d8185fb3546375f3a0fb3728f10fa3dbc551",
@@ -118,6 +149,7 @@ provider "registry.opentofu.org/integrations/github" {
   version     = "6.3.1"
   constraints = "~> 6.0"
   hashes = [
+    "h1:XRnWhNrnQnf7hInRX9OEGx7avSgIbOA72bqXe+wgma0=",
     "h1:vKWgfpIrSNic7pYVi4LKIDQ2MgUpHq7uSj8nA8xfrw0=",
     "zh:25ae1cb97ec528e6b7e9330489f4a33acc0fa80b909c113a8445656bc524c5b9",
     "zh:3e1f6300dc10e52a54f13352770ed79f25ff4ba9ac49b776c52a655a3488a20b",

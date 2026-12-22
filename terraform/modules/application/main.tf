@@ -26,16 +26,41 @@ locals {
     ])
   ...)
 
-  service_bindings = merge(
-    flatten(
-      [ 
-        for key, value in try(var.env.services, {}) : {
-          #svc_value.name => svc_value
-          "${key}" = value
+  ## Environment variables for each application.
+  environment = {
+    for key, value in try(var.env.apps, {}) :
+    key => merge(try(value.environment, {}), try(var.additional_environmental_variables, {}))
+  }
+
+  ## Service instances to bind to each application, keyed
+  ## "<app key>/<service key>" for services from the calling configuration that
+  ## list the app in their `applications`, and "<app key>/<instance name>" for
+  ## the app's own services_external.
+  app_service_bindings = merge(flatten([
+    for app_key, app in try(var.env.apps, {}) : concat(
+      [
+        for svc_key, svc in try(var.env.services, {}) : {
+          "${app_key}/${svc_key}" = {
+            app              = app_key
+            service_instance = svc.service_type == "user-provided" ? var.services.user_provided[svc_key].id : var.services.instance[svc_key].id
+          }
+        } if contains(try(svc.applications, []), app_key)
+      ],
+      [
+        for name in compact(try(app.services_external, [])) : {
+          "${app_key}/${name}" = {
+            app              = app_key
+            service_instance = data.cloudfoundry_service_instance.external[name].id
+          }
         }
       ]
     )
-  ...)
+  ])...)
+
+  ## Service instances named in services_external, looked up once each.
+  services_external = toset(flatten([
+    for app in try(var.env.apps, {}) : compact(try(app.services_external, []))
+  ]))
 }
 
 resource "local_sensitive_file" "this" {
@@ -78,71 +103,74 @@ data "archive_file" "this" {
   ]
 }
 
-resource "cloudfoundry_app" "this" {
+resource "cloudfoundry_app" "app" {
   for_each = {
     for key, value in try(var.env.apps, {}) : key => value
   }
-  
-  buildpack = try(each.value.buildpack, null)
-  buildpacks = try(each.value.buildpacks, null)
-  command = try(each.value.command, null)
-  disk_quota = try(each.value.disk_quota, try(var.env.defaults.disk_quota, 1024))
-  docker_credentials = try(each.value.docker_credentials, null)
-  docker_image = try(each.value.docker_image, null)
-  enable_ssh = try(each.value.enable_ssh, try(var.env.defaults.enable_ssh, true))
-  environment = merge(try(each.value.environment, {}), try(var.additional_environmental_variables, {}))
-  health_check_http_endpoint = try(each.value.health_check_http_endpoint, try(var.env.defaults.health_check_http_endpoint, null))
+
+  name       = format(var.env.name_pattern, each.key)
+  org_name   = var.cloudfoundry.organization.name
+  space_name = var.cloudfoundry.space.name
+
+  buildpacks                      = try(each.value.buildpacks, null)
+  command                         = try(each.value.command, null)
+  disk_quota                      = "${try(each.value.disk_quota, try(var.env.defaults.disk_quota, 1024))}M"
+  enable_ssh                      = try(each.value.enable_ssh, try(var.env.defaults.enable_ssh, true))
+  environment                     = length(local.environment[each.key]) > 0 ? local.environment[each.key] : null
+  health_check_http_endpoint      = try(each.value.health_check_http_endpoint, try(var.env.defaults.health_check_http_endpoint, null))
+  ## Always set: Cloud Foundry keeps a value even for process health checks,
+  ## and the provider rejects an apply that leaves it different from config.
   health_check_invocation_timeout = try(each.value.health_check_invocation_timeout, try(var.env.defaults.health_check_invocation_timeout, 5))
-  health_check_timeout = try(each.value.health_check_timeout, try(var.env.defaults.health_check_timeout, 180))
-  health_check_type = try(each.value.health_check_type, try(var.env.defaults.health_check_type, "port"))
-  instances = try(each.value.instances, try(var.env.defaults.instances, 1))
-  labels = try(each.value.labels, {})
-  memory = try(each.value.memory, try(var.env.defaults.memory, 64))
-  name = format(var.env.name_pattern, each.key)
-  path = endswith(try(each.value.source, ""), ".zip") ? each.value.source : "/tmp/${var.env.project}-${each.key}-${terraform.workspace}.zip"
-  source_code_hash = endswith(try(each.value.source, ""), ".zip") ? filebase64sha256(each.value.source) : data.archive_file.this[each.key].output_base64sha256
-  space = var.cloudfoundry.space.id
-  stack = try(each.value.stack, try(var.env.defaults.stack, "cflinux4"))
-  stopped = try(each.value.stopped, try(var.env.defaults.stopped, false))
-  strategy = try(each.value.strategy, try(var.env.defaults.strategy, "none"))
-  timeout = try(each.value.timeout, try(var.env.defaults.timeout, 60))
+  health_check_type               = try(each.value.health_check_type, try(var.env.defaults.health_check_type, "port"))
+  instances                       = try(each.value.instances, try(var.env.defaults.instances, 1))
+  labels                          = length(try(each.value.labels, {})) > 0 ? each.value.labels : null
+  memory                          = "${try(each.value.memory, try(var.env.defaults.memory, 64))}M"
+  path                            = endswith(try(each.value.source, ""), ".zip") ? each.value.source : "/tmp/${var.env.project}-${each.key}-${terraform.workspace}.zip"
+  source_code_hash                = endswith(try(each.value.source, ""), ".zip") ? filebase64sha256(each.value.source) : data.archive_file.this[each.key].output_base64sha256
+  stack                           = try(each.value.stack, try(var.env.defaults.stack, "cflinuxfs4"))
+  stopped                         = try(each.value.stopped, try(var.env.defaults.stopped, false))
+  strategy                        = coalesce(try(each.value.strategy, null), try(var.env.defaults.strategy, null), "none")
 
-  dynamic "service_binding" {
-    for_each = { 
-      for svc_key, svc_value in try(var.env.services, {}) : svc_key => svc_value
-      if contains(svc_value.applications, each.key) && svc_value.service_type != "user-provided"
-    }
-    content {
-      service_instance = var.services.instance[service_binding.key].id
-      params_json = try(var.env.services[service_binding.key].params_json, null)
-      params = try(var.env.services[service_binding.key].params, {})
-    }
-  }
+  ## The official provider's timeout is the health check timeout (the
+  ## community provider's health_check_timeout). The community provider's
+  ## start timeout has no equivalent.
+  timeout = try(each.value.health_check_timeout, try(var.env.defaults.health_check_timeout, 180))
 
-  dynamic "service_binding" {
-    for_each = { 
-      for svc_key, svc_value in try(var.env.services, {}) : svc_key => svc_value
-      if contains(svc_value.applications, each.key) &&
-         svc_value.service_type == "user-provided"
-    }
-    content {
-      service_instance = var.services.user_provided[service_binding.key].id
-      params_json = try(var.env.services[service_binding.key].params_json, null)
-      params = try(var.env.services[service_binding.key].params, {})
-    }
-  }
-
-  ## Bind any external services, not deployed by the root code calling this module.
-  dynamic "service_binding" {
-    for_each = try(local.services_external, [])
-    content {
-      service_instance = data.cloudfoundry_service_instance.this[service_binding.value].id
-      params_json = try(var.env.services[service_binding.value].params_json, null)
-      params = try(var.env.services[service_binding.value].params, {})
-    }
-  }
+  ## service_bindings is left out on purpose: bindings are the
+  ## cloudfoundry_service_credential_binding.app resources below. Setting it
+  ## here makes any binding difference destroy and recreate the app (upstream
+  ## issue #640), and ignore_changes can't stop that: the provider's default
+  ## for the nested `params` rebuilds the planned bindings from configuration.
+  ## Left unset, the provider keeps whatever bindings the app has.
 
   depends_on = [
     data.archive_file.this,
   ]
+}
+
+## Looks up services_external by name in this space. These are deployed
+## outside this configuration (e.g. the bootstrap Terraform backend).
+data "cloudfoundry_service_instance" "external" {
+  for_each = local.services_external
+
+  name  = each.value
+  space = var.cloudfoundry.space.id
+}
+
+## Binds each application to its service instances.
+resource "cloudfoundry_service_credential_binding" "app" {
+  for_each = local.app_service_bindings
+
+  type             = "app"
+  app              = cloudfoundry_app.app[each.value.app].id
+  service_instance = each.value.service_instance
+
+  lifecycle {
+    ## Both attributes force a new binding when they change, and the app's id
+    ## reads as unknown whenever the app is updated, so without this every app
+    ## deploy would unbind and rebind its services. A binding is created once;
+    ## add or remove one by changing the services or services_external
+    ## configuration. An app only sees a new binding after a restage.
+    ignore_changes = [app, service_instance]
+  }
 }
