@@ -1,0 +1,71 @@
+{#
+/**
+ * @file
+ * USWDS side navigation for a guide.
+ *
+ * Shows the guide's top-level pages and their child pages so both levels of
+ * the guide information architecture are visible.
+ *
+ * On small screens the list sits inside a disclosure that starts closed and
+ * shows the current page name. guide-sidenav.js closes it on load and keeps
+ * it open on desktop, where the nav is a sticky column beside the content.
+ *
+ * Variables from dg_guide_nav_get_links():
+ * - guide_nav: list of items with link, is_current, and subnav.
+ */
+#}
+
+{% macro guide_link(link, is_current) %}
+  <a
+    href="{{ link.url }}#content-start"
+    {% if is_current %}class="usa-current" aria-current="page"{% endif %}
+  >{{ link.text }}</a>
+{% endmacro %}
+
+{% if guide_nav %}
+  {# Find the label of the page being viewed, for the disclosure summary. #}
+  {% set current_label = '' %}
+  {% for item in guide_nav %}
+    {% if item.is_current %}{% set current_label = item.link.text %}{% endif %}
+    {% for subitem in item.subnav %}
+      {% if subitem.is_current %}{% set current_label = subitem.link.text %}{% endif %}
+    {% endfor %}
+  {% endfor %}
+
+  <nav id="guide-sidenav" aria-label="{{ 'In this guide'|t }}">
+    <details class="dg-guide__sidenav-details" data-guide-sidenav open>
+      <summary class="dg-guide__sidenav-summary">
+        <svg
+          class="usa-icon dg-guide__sidenav-caret"
+          aria-hidden="true"
+          focusable="false"
+          role="img"
+        >
+          <use
+            xlink:href="{{ drupal_url('/' ~ active_theme_path() ~ '/static/uswds/img/sprite.svg#navigate_next') }}"
+          ></use>
+        </svg>
+        <span class="dg-guide__sidenav-summary-text">
+          <span class="dg-guide__sidenav-summary-label">{{ guide_title ?: 'In this guide'|t }}:</span>
+          <span class="dg-guide__sidenav-summary-current">{{ current_label }}</span>
+        </span>
+      </summary>
+      <ul class="usa-sidenav">
+        {% for item in guide_nav %}
+          <li class="usa-sidenav__item">
+            {{ _self.guide_link(item.link, item.is_current) }}
+            {% if item.subnav is not empty %}
+              <ul class="usa-sidenav__sublist">
+                {% for subitem in item.subnav %}
+                  <li class="usa-sidenav__item">
+                    {{ _self.guide_link(subitem.link, subitem.is_current) }}
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  </nav>
+{% endif %}
