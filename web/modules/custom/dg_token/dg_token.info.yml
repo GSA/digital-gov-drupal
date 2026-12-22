@@ -4,4 +4,5 @@ description: 'Alters token functionality.'
 package: Custom
 core_version_requirement: ^10 || ^11
 dependencies:
+  - dg_guide_nav:dg_guide_nav
   - token:token
