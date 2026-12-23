@@ -108,13 +108,22 @@ jobs:
           TF_BASTION: "${{ secrets.TF_BASTION }}"
         id: plan
         run: |
-          ./scripts/pipeline/cloud-gov-remote-command.sh "${TF_BASTION}" "TF_WORKSPACE=${CF_SPACE} tofu -chdir=${REPO_NAME}/terraform/infra plan -no-color" 1
+          ./scripts/pipeline/cloud-gov-remote-command.sh "${TF_BASTION}" "TF_WORKSPACE=${CF_SPACE} tofu -chdir=${REPO_NAME}/terraform/infra plan -no-color -out=tfplan" 1
+      ## Stops the run before apply if the plan deletes or replaces anything.
+      ## Set the TF_ALLOW_DESTROY repository variable to "true" to let one through.
+      - name: Terraform Plan Guard
+        env:
+          TF_BASTION: "${{ secrets.TF_BASTION }}"
+          TF_ALLOW_DESTROY: "${{ vars.TF_ALLOW_DESTROY }}"
+        id: plan-guard
+        run: |
+          ./scripts/pipeline/cloud-gov-remote-command.sh "${TF_BASTION}" "TF_ALLOW_DESTROY=${TF_ALLOW_DESTROY} TF_WORKSPACE=${CF_SPACE} bash ${REPO_NAME}/scripts/pipeline/terraform-plan-guard.sh ${REPO_NAME}/terraform/infra tfplan" 1
       - name: Terraform Apply
         env:
           TF_BASTION: "${{ secrets.TF_BASTION }}"
         id: apply
         run: |
-          ./scripts/pipeline/cloud-gov-remote-command.sh "${TF_BASTION}" "TF_WORKSPACE=${CF_SPACE} tofu -chdir=${REPO_NAME}/terraform/infra apply -auto-approve" 1
+          ./scripts/pipeline/cloud-gov-remote-command.sh "${TF_BASTION}" "TF_WORKSPACE=${CF_SPACE} tofu -chdir=${REPO_NAME}/terraform/infra apply -no-color tfplan" 1
   stopBastion:
     name: Stop Bastion
     runs-on: ubuntu-latest

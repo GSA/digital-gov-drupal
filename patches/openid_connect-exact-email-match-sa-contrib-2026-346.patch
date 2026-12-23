@@ -1,0 +1,26 @@
+--- a/src/OpenIDConnect.php
++++ b/src/OpenIDConnect.php
+@@ -395,6 +395,23 @@
+       $accounts = $this->userStorage->loadByProperties([
+         'mail' => $email,
+       ]);
++      // The lookup above uses the database collation, which may treat accented
++      // and unaccented characters as equal (e.g. utf8mb4_0900_ai_ci). Only keep
++      // accounts whose email matches exactly, ignoring case. See
++      // SA-CONTRIB-2026-345 / SA-CONTRIB-2026-346.
++      $collation_matches = $accounts;
++      $accounts = array_filter($accounts, static function ($candidate) use ($email): bool {
++        return mb_strtolower((string) $candidate->getEmail()) === mb_strtolower($email);
++      });
++      if ($collation_matches && !$accounts) {
++        $this->logger->warning('Denying login: email @email from client @client matches existing account(s) @uids only by database collation.', [
++          '@email' => $email,
++          '@client' => $client->id(),
++          '@uids' => implode(', ', array_keys($collation_matches)),
++        ]);
++        $this->messenger->addError($this->t('The email address is already taken: @email', ['@email' => $email]));
++        return FALSE;
++      }
+       if ($accounts) {
+         /** @var \Drupal\user\UserInterface|bool $account */
+         $account = reset($accounts);

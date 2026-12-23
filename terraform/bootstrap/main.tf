@@ -1,7 +1,9 @@
 locals {
+  pipeline_credentials = jsondecode(data.cloudfoundry_service_credential_binding_details.pipeline.credential_binding).credentials
+
   additional_variables = {
-    CF_USER     = data.cloudfoundry_service_key.pipeline.credentials.username
-    CF_PASSWORD = data.cloudfoundry_service_key.pipeline.credentials.password
+    CF_USER     = local.pipeline_credentials.username
+    CF_PASSWORD = local.pipeline_credentials.password
   }
   ## Merging of the various credentials and environmental variables.
   service_secrets = merge(

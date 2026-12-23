@@ -1,34 +1,32 @@
-resource "cloudfoundry_route" "external" {
+resource "cloudfoundry_route" "app_external" {
   for_each = { for key, value in try(var.env.apps, {}) : key => value
     if value.public_route && try(value.port, -1) != -1
   }
 
   domain = var.cloudfoundry.domain_external.id
-  #space = var.cloudfoundry.space.id
-  space = try(var.cloudfoundry.spaces[each.value.space].id, var.cloudfoundry.space.id)
-  hostname = format(var.env.name_pattern, each.key)
-  port = try(cloudfoundry_app.this[each.key].port, null)
+  space  = var.cloudfoundry.space.id
+  host   = format(var.env.name_pattern, each.key)
 
-  target {
-    app = cloudfoundry_app.this[each.key].id
-    port = 0
-  }
+  destinations = [
+    {
+      app_id = cloudfoundry_app.app[each.key].id
+    }
+  ]
 }
 
-resource "cloudfoundry_route" "internal" {
+resource "cloudfoundry_route" "app_internal" {
   for_each = {
     for key, value in try(var.env.apps, {}) : key => value
     if !value.public_route && try(value.port, -1) != -1
   }
 
   domain = var.cloudfoundry.domain_internal.id
-  #space = var.cloudfoundry.space.id
-  space = try(var.cloudfoundry.spaces[each.value.space].id, var.cloudfoundry.space.id)
-  hostname = format(var.env.name_pattern, each.key)
-  port = try(cloudfoundry_app.this[each.key].port, null)
+  space  = var.cloudfoundry.space.id
+  host   = format(var.env.name_pattern, each.key)
 
-  target {
-    app = cloudfoundry_app.this[each.key].id
-    port = 0
-  }
+  destinations = [
+    {
+      app_id = cloudfoundry_app.app[each.key].id
+    }
+  ]
 }

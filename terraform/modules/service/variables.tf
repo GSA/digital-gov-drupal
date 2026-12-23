@@ -1,59 +1,11 @@
 variable "cloudfoundry" {
-  description = "Cloudfoundry settings."
+  description = "Cloud Foundry lookups from the calling configuration (cloudfoundry/cloudfoundry data sources)."
   type = object(
     {
-      domain_external = object(
-        {
-          domain = string
-          id = string
-          internal = bool
-          name = string
-          org = string
-          sub_domain = string
-        }
-      )
-      domain_internal = object(
-        {
-          domain = string
-          id = string
-          internal = bool
-          name = string
-          org = string
-          sub_domain = string
-        }
-      )
-      external_applications = map(string)
-      organization = object(
-        {
-          annotations = map(string)
-          id = string
-          labels = map(string)
-          name = string
-        }
-      )
-      services = map(
-        object(
-          {
-            id = string
-            name = string
-            service_broker_guid = string
-            service_broker_name = string
-            service_plans = map(string)
-            space = string
-          }
-        )
-      )
-      space = object(
-        {
-          annotations = map(string)
-          id = string
-          labels = map(string)
-          name = string
-          org = string
-          org_name = string
-          quota = string
-        }
-      )
+      domain_external = object({ id = string, name = string })
+      domain_internal = object({ id = string, name = string })
+      organization    = object({ id = string, name = string })
+      space           = object({ id = string, name = string })
     }
   )
 }

@@ -34,8 +34,10 @@ php_api_version=$(php -i | grep "PHP API" | cut -d' ' -f4)
 ## NewRelic configuration
 application_name=$(echo "$VCAP_APPLICATION" | jq -r '.application_name')
 newrelic_key=$(echo "$VCAP_SERVICES" | jq -r '."user-provided"[] | select(.name | contains("secrets")) | .credentials | .newrelic_key')
-newrelic_ini=$(find ${home} -name "newrelic.ini*")
-newrelic_so=$(find ${home} -name "newrelic*${php_api_version}*.so")
+newrelic_path="${apt_path}/usr/lib/newrelic-php5"
+newrelic_ini="${newrelic_path}/scripts/newrelic.ini.template"
+## Agent 12.15+ also ships newrelic-<api>-zts.so; buildpack PHP is NTS, so use the exact NTS build.
+newrelic_so="${newrelic_path}/agent/x64/newrelic-${php_api_version}.so"
 ## php-buildpack v5 runs PHP from deps/1/php; app/php is only its build-time composer copy.
 php_path="${home}/deps/1/php"
 php_ini_d_path="${php_path}/etc/php.ini.d"
@@ -43,21 +45,25 @@ php_ini_d_path="${php_path}/etc/php.ini.d"
 ## v4 put the composer bin dir (drush) on PATH; v5 doesn't. Append so deps/1 php still wins.
 export PATH="${PATH}:${app_path}/php/bin"
 
-## Create link to New Relic PHP module.
-ln -s "${newrelic_so}" "${php_path}/lib/newrelic.so"
+if [ -f "${newrelic_so}" ] && [ -f "${newrelic_ini}" ]; then
+  ## Create link to New Relic PHP module.
+  ln -sfn "${newrelic_so}" "${php_path}/lib/newrelic.so"
 
-## Create link to New Relic PHP ini configuration file.
-ln -s "${newrelic_ini}" "${php_ini_d_path}/newrelic.ini"
+  ## Create link to New Relic PHP ini configuration file.
+  ln -s "${newrelic_ini}" "${php_ini_d_path}/newrelic.ini"
 
-## Edit New Relic PHP ini configuration file.
-sed -i "s|extension = \"newrelic.so\"|extension = \"${php_path}/lib/newrelic.so\"|" "${php_ini_d_path}/newrelic.ini"
-sed -i "s/newrelic.appname = \"PHP Application\"/newrelic.appname = \"${application_name}\"/" "${php_ini_d_path}/newrelic.ini"
-sed -i 's/;newrelic.daemon.collector_host = ""/newrelic.daemon.collector_host="gov-collector.newrelic.com"/' "${php_ini_d_path}/newrelic.ini"
-sed -i "s|;newrelic.daemon.location = \"/usr/bin/newrelic-daemon\"|newrelic.daemon.location = \"${apt_bin_path}/newrelic-daemon\"|" "${php_ini_d_path}/newrelic.ini"
-sed -i 's|newrelic.daemon.logfile = "/var/log/newrelic/newrelic-daemon.log"|newrelic.daemon.logfile = "/dev/stdout"|' "${php_ini_d_path}/newrelic.ini"
-sed -i "s|;newrelic.daemon.pidfile = \"\"|newrelic.daemon.pidfile = \"/${home}/newrelic_daemon.pid\"|" "${php_ini_d_path}/newrelic.ini"
-sed -i "s/newrelic.license = \"REPLACE_WITH_REAL_KEY\"/newrelic.license = \"${newrelic_key}\"/" "${php_ini_d_path}/newrelic.ini"
-sed -i 's|newrelic.logfile = "/var/log/newrelic/php_agent.log"|newrelic.logfile = "/dev/stdout"|' "${php_ini_d_path}/newrelic.ini"
+  ## Edit New Relic PHP ini configuration file.
+  sed -i "s|extension = \"newrelic.so\"|extension = \"${php_path}/lib/newrelic.so\"|" "${php_ini_d_path}/newrelic.ini"
+  sed -i "s/newrelic.appname = \"PHP Application\"/newrelic.appname = \"${application_name}\"/" "${php_ini_d_path}/newrelic.ini"
+  sed -i 's/;newrelic.daemon.collector_host = ""/newrelic.daemon.collector_host="gov-collector.newrelic.com"/' "${php_ini_d_path}/newrelic.ini"
+  sed -i "s|;newrelic.daemon.location = \"/usr/bin/newrelic-daemon\"|newrelic.daemon.location = \"${apt_bin_path}/newrelic-daemon\"|" "${php_ini_d_path}/newrelic.ini"
+  sed -i 's|newrelic.daemon.logfile = "/var/log/newrelic/newrelic-daemon.log"|newrelic.daemon.logfile = "/dev/stdout"|' "${php_ini_d_path}/newrelic.ini"
+  sed -i "s|;newrelic.daemon.pidfile = \"\"|newrelic.daemon.pidfile = \"/${home}/newrelic_daemon.pid\"|" "${php_ini_d_path}/newrelic.ini"
+  sed -i "s/newrelic.license = \"REPLACE_WITH_REAL_KEY\"/newrelic.license = \"${newrelic_key}\"/" "${php_ini_d_path}/newrelic.ini"
+  sed -i 's|newrelic.logfile = "/var/log/newrelic/php_agent.log"|newrelic.logfile = "/dev/stdout"|' "${php_ini_d_path}/newrelic.ini"
+else
+  echo "WARNING: New Relic agent not found (${newrelic_so}); skipping New Relic setup"
+fi
 
 source "${app_path}/scripts/bash_exports.sh"
 
