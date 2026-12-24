@@ -78,6 +78,10 @@ jobs:
           CF_PASSWORD: "${{ secrets.CF_PASSWORD }}"
           CF_PROD_SPACE: "${{ secrets.CF_PROD_SPACE }}"
           CF_ORG: "${{ secrets.CF_ORG }}"
+          ## Environments that get an egress proxy (terraform/infra/egress.tf).
+          ## Unset means none. The same variable gates the security group
+          ## lockdown in cloudgov-deploy-app.yml.
+          EGRESS_SPACES: "${{ vars.EGRESS_SPACES }}"
           GH_TOKEN: "${{ secrets.GH_TOKEN }}"
           NEWRELIC_KEY: "${{ secrets.NEWRELIC_KEY }}"
           PROJECT: "${{ secrets.PROJECT }}"

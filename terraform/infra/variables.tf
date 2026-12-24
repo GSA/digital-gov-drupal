@@ -57,3 +57,9 @@ variable "terraform_working_dir" {
   type = string
   default = "digital-gov-drupal/terraform"
 }
+
+variable "egress_spaces" {
+  description = "Space-separated environments that get an egress proxy (the EGRESS_SPACES repository variable). Empty turns the proxy off everywhere."
+  type        = string
+  default     = ""
+}

@@ -7,10 +7,6 @@ export BOOTSTRAP_COMPLETE=1
 
 set -uo pipefail
 
-## Export proxy servers.
-#export http_proxy=$(echo ${VCAP_SERVICES} | jq -r '."user-provided"[].credentials.proxy_uri')
-#export https_proxy=$(echo ${VCAP_SERVICES} | jq -r '."user-provided"[].credentials.proxy_uri')
-
 export home="/home/vcap"
 export app_path="${home}/app"
 
@@ -24,6 +20,11 @@ if [ -z "${VCAP_SERVICES:-}" ]; then
     echo "VCAP_SERVICES must a be set in the environment: aborting bootstrap";
     exit 1;
 fi
+
+## Egress proxy URI, found by the egress-proxy tag; empty when none is bound.
+## http_proxy/https_proxy are deliberately not exported: each consumer opts in,
+## so S3 traffic (aws s3 sync in scripts/upkeep) keeps going direct.
+proxy_uri=$(echo "${VCAP_SERVICES}" | jq -r '[."user-provided"[]? | select(any(.tags[]?; . == "egress-proxy")) | .credentials.proxy_uri] | first // empty')
 
 export deps_path="${home}/deps/0"
 export apt_path="${deps_path}/apt"
@@ -61,6 +62,23 @@ if [ -f "${newrelic_so}" ] && [ -f "${newrelic_ini}" ]; then
   sed -i "s|;newrelic.daemon.pidfile = \"\"|newrelic.daemon.pidfile = \"/${home}/newrelic_daemon.pid\"|" "${php_ini_d_path}/newrelic.ini"
   sed -i "s/newrelic.license = \"REPLACE_WITH_REAL_KEY\"/newrelic.license = \"${newrelic_key}\"/" "${php_ini_d_path}/newrelic.ini"
   sed -i 's|newrelic.logfile = "/var/log/newrelic/php_agent.log"|newrelic.logfile = "/dev/stdout"|' "${php_ini_d_path}/newrelic.ini"
+
+  ## Route the daemon through the egress proxy, when one is bound. The daemon
+  ## ignores http_proxy/https_proxy and reads only these ini keys. The CA bundle
+  ## is needed because the proxy URL is https:// to an internal route.
+  if [ -n "${proxy_uri}" ]; then
+    echo "Routing the New Relic daemon through the egress proxy..."
+    for setting in \
+      "newrelic.daemon.proxy = \"${proxy_uri}\"" \
+      "newrelic.daemon.ssl_ca_bundle = \"/etc/ssl/certs/ca-certificates.crt\"" \
+      "newrelic.daemon.ssl_ca_path = \"/etc/ssl/certs/\"" ; do
+      key="${setting%% *}"
+      ## Delete, then append, so a & \ or | in the credential is never parsed
+      ## as part of a sed expression.
+      sed -i -E "/^;?[[:space:]]*${key}[[:space:]]*=/d" "${php_ini_d_path}/newrelic.ini"
+      printf '%s\n' "${setting}" >> "${php_ini_d_path}/newrelic.ini"
+    done
+  fi
 else
   echo "WARNING: New Relic agent not found (${newrelic_so}); skipping New Relic setup"
 fi
@@ -91,10 +109,21 @@ done
 
 source ${home}/.bashrc
 
+## Runs on every container start (instances and tasks), not at staging.
+## awscli.amazonaws.com is CloudFront, not S3, so in a locked-down space it has
+## to go through the proxy; without `aws`, scripts/upkeep fails with exit 127.
 echo "Installing awscli..."
+awscli_curl=(curl -sS --fail)
+if [ -n "${proxy_uri}" ]; then
+  awscli_curl+=(--proxy "${proxy_uri}")
+fi
 {
-  curl -S "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip"
-  unzip -qq /tmp/awscliv2.zip -d /tmp/
+  "${awscli_curl[@]}" "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip" &&
+  unzip -qq /tmp/awscliv2.zip -d /tmp/ &&
   /tmp/aws/install --bin-dir ${home}/deps/0/bin --install-dir ${home}/deps/0/usr/local/aws-cli
-  rm -rf /tmp/awscliv2.zip /tmp/aws
-} >/dev/null 2>&1
+} || echo "ERROR: awscli install failed -- anything using 'aws' will fail with exit 127"
+rm -rf /tmp/awscliv2.zip /tmp/aws
+
+if [ ! -x "${home}/deps/0/bin/aws" ]; then
+  echo "ERROR: ${home}/deps/0/bin/aws is missing after install"
+fi

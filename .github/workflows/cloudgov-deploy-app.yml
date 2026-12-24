@@ -101,3 +101,15 @@ jobs:
           MAX_WAIT_MINUTES: 25
         if: contains(vars.GENERATE_STATIC_SITE_ON_DEPLOY_SPACES, env.CF_SPACE)
         run: source ./scripts/pipeline/pipeline_wrapper.sh upkeep
+
+      ## Removes public egress from spaces whose app goes through the egress
+      ## proxy. EGRESS_SPACES also decides where Terraform builds a proxy, and
+      ## the script won't act unless that proxy is running and the app is bound
+      ## to it. Runs last and is idempotent, so it also undoes a hand re-bind.
+      ## See terraform/docs/egress.MD.
+      - name: Enforce Egress Security Groups
+        if: contains(vars.EGRESS_SPACES, env.CF_SPACE)
+        env:
+          CF_ORG: "${{ secrets.CF_ORG }}"
+          PROJECT: "${{ secrets.PROJECT }}"
+        run: ./scripts/pipeline/cloud-gov-egress-asg.sh
