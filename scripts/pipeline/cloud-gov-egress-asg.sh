@@ -84,7 +84,7 @@ for lifecycle in running staging; do
   else
     echo "  WARNING: ${EGRESS_SPACE}/${lifecycle}: could not bind ${GROUP}."
     echo "           The proxy may be unable to reach the internet. See"
-    echo "           terraform/egress/README.md prerequisites."
+    echo "           terraform/docs/egress.MD prerequisites."
   fi
 done
 

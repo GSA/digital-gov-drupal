@@ -25,12 +25,17 @@ if cf service "${PROJECT}-cache-${CF_SPACE}" 2>/dev/null | grep -qi "succeeded";
   mv manifest.bind.tmp manifest.tmp
 fi
 
-## Bind the egress proxy credentials only when the service exists. The proxy is
-## rolled out one environment at a time, so a space without one still deploys -- the
-## application simply has no proxy and its New Relic daemon connects directly.
+## Egress proxy (terraform/infra/egress.tf), only in spaces that have one.
+## Binds the credentials and lets the app reach the proxy in shared-egress.
+## The policy goes in before the push so new instances can use the proxy as
+## they start; an app's first deploy gets it after the push instead.
+egress_network_policy() {
+  cf add-network-policy "${PROJECT}-${APP_NAME}-${CF_SPACE}" "${PROJECT}-proxy-${CF_SPACE}" -s shared-egress --protocol tcp --port 61443
+}
 if cf service "${PROJECT}-egress-cms-${CF_SPACE}" >/dev/null 2>&1; then
   sed "s|# EGRESS_SERVICE_BINDING|- \${PROJECT}-egress-cms-\${CF_SPACE}|" manifest.tmp > manifest.bind.tmp
   mv manifest.bind.tmp manifest.tmp
+  egress_network_policy >/dev/null 2>&1 || egress_policy_after_push=1
 fi
 
 envsubst < manifest.tmp > manifest.yml
@@ -38,6 +43,10 @@ cat manifest.tmp
 cat manifest.yml
 
 cf push --strategy rolling
+
+if [ -n "${egress_policy_after_push:-}" ]; then
+  egress_network_policy
+fi
 
 cf add-network-policy "${PROJECT}-${APP_NAME}-${CF_SPACE}" "${PROJECT}-${WAF_NAME}-${CF_SPACE}" -s "${CF_SPACE}" --protocol tcp --port "${BUILDPACK_PORT}"
 cf add-network-policy "${PROJECT}-${WAF_NAME}-${CF_SPACE}" "${PROJECT}-${APP_NAME}-${CF_SPACE}" -s "${CF_SPACE}" --protocol tcp --port "${BUILDPACK_PORT}"

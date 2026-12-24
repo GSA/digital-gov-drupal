@@ -21,7 +21,7 @@ A variable that contains a `map(string)` of data lookups for pre-existing resour
 
 A mixed type `object` variable that contains application settings. It is passed as an `any` type to allow optional variables to be ommitted from the object. It is defined in `locals.tf`, in the root directory. The object `local.env[terraform.workspace].apps` stores the values for the specific application that is to be deployed.
 
-Valid options are the attributes for the [cloudfoundry_app](https://registry.terraform.io/providers/cloudfoundry-community/cloudfoundry/latest/docs/resources/app) resource.
+Valid options are the attributes for the [cloudfoundry_app](https://search.opentofu.org/provider/cloudfoundry/cloudfoundry/latest/docs/resources/app) resource.
 
 ### secrets
 

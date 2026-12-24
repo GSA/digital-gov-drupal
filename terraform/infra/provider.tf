@@ -1,15 +1,21 @@
 terraform {
   required_providers {
-    ## This configuration runs entirely on the community provider. The egress proxy
-    ## needs the official cloudfoundry/cloudfoundry provider, and the two cannot share
-    ## a root module -- Terraform resolves providers by type and both have the type
-    ## "cloudfoundry". That work lives in ../egress instead.
+    ## Official Cloud Foundry provider (CF API v3).
     cloudfoundry = {
+      source  = "cloudfoundry/cloudfoundry"
+      version = "~> 1.19"
+    }
+
+    ## The community provider (CF API v2) is kept for one release only, so
+    ## OpenTofu can forget the resources it created. See migrate-cf-provider.tf.
+    cloudfoundry-community = {
       source  = "cloudfoundry-community/cloudfoundry"
-      version = "~> 0.51.0"
+      version = "~> 0.5"
     }
   }
-  required_version = "> 1.7"
+  ## The cg-egress-proxy module (egress.tf) needs OpenTofu 1.10 or later. The
+  ## tf-bastion's version is OPENTOFU_VERSION in ../bootstrap/locals.tf.
+  required_version = ">= 1.10"
 }
 
 terraform {
@@ -17,6 +23,12 @@ terraform {
 }
 
 provider "cloudfoundry" {
+  api_url   = local.env.api_url
+  user      = var.cloudgov_username
+  password  = var.cloudgov_password
+}
+
+provider "cloudfoundry-community" {
   api_url   = local.env.api_url
   user      = var.cloudgov_username
   password  = var.cloudgov_password
