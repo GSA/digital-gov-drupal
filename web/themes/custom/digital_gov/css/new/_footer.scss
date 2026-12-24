@@ -21,6 +21,10 @@
 }
 
 footer.usa-footer {
+  // USWDS 3.14 dropped overflow: hidden here; the nav's negative margins
+  // push the grid row past the viewport edge. clip avoids a scroll container.
+  overflow-x: clip;
+
   .usa-footer__primary-section {
     @include u-bg("base-lighter");
 
