@@ -145,6 +145,31 @@ function dg_guide_nav_get_links(Node $guideNav, string $current, Node $currentPa
 }
 
 /**
+ * Gets the guide page shown as the 'Overview' tab of a guide nav.
+ *
+ * This is the first published page in the guide navigation, matching how
+ * dg_guide_nav_get_links() labels the 'Overview' link.
+ *
+ * @param \Drupal\node\NodeInterface $guideNav
+ *   The guide_navigation node.
+ *
+ * @return \Drupal\node\NodeInterface|null
+ *   The overview guide page, or NULL if the nav has no published pages.
+ */
+function dg_guide_nav_get_overview_node(NodeInterface $guideNav): ?NodeInterface {
+  if (!$guideNav->hasField('field_guide_navigation')) {
+    return NULL;
+  }
+  foreach ($guideNav->get('field_guide_navigation')->referencedEntities() as $para) {
+    $guidePage = $para->get('field_guide_link')->entity;
+    if ($guidePage instanceof NodeInterface && $guidePage->isPublished()) {
+      return $guidePage;
+    }
+  }
+  return NULL;
+}
+
+/**
  * Implements hook_node_presave().
  */
 function dg_guide_nav_node_presave(NodeInterface $node) {

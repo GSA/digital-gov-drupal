@@ -78,7 +78,7 @@ function dg_token_tokens($type, $tokens, array $data, array $options, Bubbleable
     foreach ($tokens as $name => $original) {
       switch ($name) {
         case 'og_type':
-          $replacements[$original] = _dg_token_is_page($node) ? 'article' : 'website';
+          $replacements[$original] = _dg_token_is_page($node, $bubbleable_metadata) ? 'article' : 'website';
           break;
 
         case 'meta_image':
@@ -191,13 +191,15 @@ function _dg_token_meta_image(?NodeInterface $node): string {
  *
  * @param \Drupal\node\NodeInterface|null $node
  *   An optional node.
+ * @param \Drupal\Core\Render\BubbleableMetadata|null $bubbleable_metadata
+ *   Optional metadata to add cache dependencies the result relies on.
  *
  * @see https://gohugo.io/methods/page/ispage/
  *
  * @return bool
  *   Whether this was a page.
  */
-function _dg_token_is_page(?NodeInterface $node): bool {
+function _dg_token_is_page(?NodeInterface $node, ?BubbleableMetadata $bubbleable_metadata = NULL): bool {
   if (NULL === $node) {
     return FALSE;
   }
@@ -215,9 +217,16 @@ function _dg_token_is_page(?NodeInterface $node): bool {
     // view-source:https://digital.gov/guides/web-analytics-playbook/create-a-foundation-for-your-strategy/#content-start:
     // TRUE.
     case 'guides':
-      // @todo This will be effected by whatever field we add for the guide nav.
-      // If this is a 'parent' guide, then this should be FALSE.
-      return TRUE;
+      // The 'Overview' tab of a guide nav is FALSE, every other guide is TRUE.
+      $guideNav = $node->hasField('field_guide_nav_ref') ? $node->get('field_guide_nav_ref')->entity : NULL;
+      if (!$guideNav instanceof NodeInterface) {
+        return TRUE;
+      }
+      // Reordering the nav or publishing pages in it can change the overview.
+      $bubbleable_metadata?->addCacheableDependency($guideNav)
+        ->addCacheTags([dg_guide_nav_cache_tag($guideNav)]);
+      $overview = dg_guide_nav_get_overview_node($guideNav);
+      return !$overview || (int) $overview->id() !== (int) $node->id();
 
     // view-source:https://digital.gov/event/2024/11/21/uswds-monthly-call-november-2024/.
     case 'event':
