@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/cloudfoundry/cloudfoundry" {
   version     = "1.19.0"
-  constraints = "~> 1.19"
+  constraints = ">= 1.6.0, ~> 1.19"
   hashes = [
     "h1:FJkrI0Yvo1v+RoxDBzPd49ghXYsIbR78xYV16Z5UgRs=",
     "h1:G+/7P9LasmAG0fGXfJDf4NnLVDsuGEwi3UH1ItfcQSQ=",

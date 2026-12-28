@@ -13,6 +13,7 @@
 ##
 ## Once dev, staging and prod have all applied this, remove in one change:
 ##   - this file
+##   - migrate-egress-state.tf (DIGITAL-753), once dev has applied it
 ##   - terraform/bootstrap/migrate-cf-provider.tf
 ##   - modules/application/migrate-cf-provider.tf
 ##   - modules/service/migrate-cf-provider.tf

@@ -13,7 +13,9 @@ terraform {
       version = "~> 0.5"
     }
   }
-  required_version = "> 1.7"
+  ## The cg-egress-proxy module (egress.tf) needs OpenTofu 1.10 or later. The
+  ## tf-bastion's version is OPENTOFU_VERSION in ../bootstrap/locals.tf.
+  required_version = ">= 1.10"
 }
 
 terraform {
