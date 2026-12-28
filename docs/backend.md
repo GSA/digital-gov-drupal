@@ -95,6 +95,22 @@ underlying tools can be run on their own:
 
 Both accept `-d latest|YYYY-MM-DD` and `-h` for help.
 
+### Copying data between spaces (downsync)
+
+Downsync overwrites one Cloud.gov space's database and public files with
+another's, usually to refresh `staging` or `dev` from `prod`. It then runs
+`drush deploy` on the target and regenerates its static site. Run it from the
+Actions tab (**Downsync**), or from your computer:
+
+```
+cf login -a api.fr.cloud.gov --sso
+./scripts/downsync.sh -s prod -t staging
+```
+
+Upward syncs and syncs into prod need a separate confirmation. See the
+[runbook](runbooks/github/downsync.yml.MD) for options, how to undo a sync, and
+what changes on the target.
+
 ### Auto Logout
 
 The autologout module will log you out after 30 minutes of inactivity or after 12 hours regardless of activity. This can get annoying when developing locally and having multiple tabs open.

@@ -15,6 +15,11 @@
 ## Optional environment variables:
 ##   S3_FILE_PATH           Path within the backup bucket to a specific archive.
 ##                          Defaults to "<type>/latest.tar.gz".
+##   BACKUP_SPACE           The space whose backup bucket holds the archive.
+##                          Defaults to CF_SPACE; set it to restore another
+##                          space's backup (e.g. prod into staging).
+##   PUBLIC_FILES_ONLY      If set, a "storage" restore only touches cms/public,
+##                          leaving the target's private files alone.
 ##
 ## The workflow step sources this under `bash -e -o pipefail`, so any failing
 ## command ends the step. AWS CLI errors are left visible in the job log
@@ -50,10 +55,14 @@ fi
 ## s3_wait_for_access, s3_retry, s3_autoclean_on_exit.
 source "$(dirname "${BASH_SOURCE[0]}")/s3-credentials.sh"
 
-TARGET_SERVICE="${PROJECT}-${FILES_BACKUP_TYPE}-${CF_SPACE}"
-BACKUP_SERVICE="${PROJECT}-backup-${CF_SPACE}"
+BACKUP_SPACE="${BACKUP_SPACE:-${CF_SPACE}}"
 
-## Remove both temporary keys on exit, including when a step below fails.
+TARGET_SERVICE="${PROJECT}-${FILES_BACKUP_TYPE}-${CF_SPACE}"
+BACKUP_SERVICE="${PROJECT}-backup-${BACKUP_SPACE}"
+
+## Remove both temporary keys on exit, including when a step below fails. The
+## trap deletes in whichever space is targeted then: a failure while the backup
+## key exists happens in the backup's space, and later ones in CF_SPACE.
 s3_autoclean_on_exit "${BACKUP_SERVICE}"
 s3_autoclean_on_exit "${TARGET_SERVICE}"
 
@@ -71,6 +80,10 @@ with_target_credentials() {
     "$@"
 }
 
+## Service keys are created in the targeted space, so stay in the backup's
+## space while its key exists.
+cf target -s "${BACKUP_SPACE}" >/dev/null
+
 echo "Getting backup bucket credentials..."
 read -r BACKUP_ACCESS_KEY BACKUP_SECRET_KEY BACKUP_BUCKET BACKUP_REGION \
   < <(get_s3_credentials "${BACKUP_SERVICE}") || true
@@ -86,6 +99,7 @@ ls -lh "${ARCHIVE_NAME}"
 
 ## The backup credentials are no longer needed.
 delete_s3_credentials "${BACKUP_SERVICE}"
+cf target -s "${CF_SPACE}" >/dev/null
 
 echo "Extracting archive..."
 mkdir -p "${WORK_DIR}"
@@ -113,15 +127,22 @@ with_target_credentials s3_wait_for_access "${TARGET_BUCKET}"
 ## specific behaviour is documented but was not verified here (no S3 endpoint
 ## available), and it is safe either way: if the cache were pruned, Drupal
 ## regenerates it on demand.
-RESTORE_EXCLUDES=()
+##
+## PUBLIC_FILES_ONLY narrows the sync to cms/public by the same mechanism: later
+## filters take precedence, so the php exclusion still applies inside it, and
+## --delete leaves everything outside it (the target's private files) alone.
+RESTORE_FILTERS=()
 if [[ "${FILES_BACKUP_TYPE}" == "storage" ]]; then
-  RESTORE_EXCLUDES=(--exclude "cms/public/php/*")
+  if [[ -n "${PUBLIC_FILES_ONLY}" ]]; then
+    RESTORE_FILTERS=(--exclude "*" --include "cms/public/*")
+  fi
+  RESTORE_FILTERS+=(--exclude "cms/public/php/*")
 fi
 
 echo "Restoring '${FILES_BACKUP_TYPE}' files to bucket..."
 ## sync only transfers what differs, so a retry resumes rather than restarts.
 with_target_credentials s3_retry 3 30 \
-  aws s3 sync "${WORK_DIR}" "s3://${TARGET_BUCKET}" "${RESTORE_EXCLUDES[@]}" \
+  aws s3 sync "${WORK_DIR}" "s3://${TARGET_BUCKET}" "${RESTORE_FILTERS[@]}" \
     --delete --only-show-errors
 
 echo "Cleaning up..."
