@@ -10,7 +10,14 @@ stackable: false
 no_patching: false
 storage: folder
 folder: ../config/develop
-module: {  }
+module:
+  better_exposed_filters: 0
+  config_views: 0
+  content_model_documentation: 0
+  csv_serialization: 0
+  mermaid_diagram_field: 0
+  rest: 0
+  views_data_export: 0
 theme: {  }
 complete_list: {  }
 partial_list: {  }
