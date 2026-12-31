@@ -10,3 +10,10 @@ global:
   dependencies:
     - core/drupal
     - core/once
+
+# Collapsible guide side nav on small screens.
+guide-sidenav:
+  js:
+    static/dist/js/guide-sidenav.min.js: { minified: true }
+  dependencies:
+    - digital_gov/global
